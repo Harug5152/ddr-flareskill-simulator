@@ -4,3 +4,5 @@ config.js
 node_modules/
 .claude/
 CLAUDE.md
+.preview-deploy.tar
+.maintenance-worktree/

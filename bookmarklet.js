@@ -1,14 +1,6 @@
-// DDR フレアスキル シミュレータ - ブックマークレット (readable source)
-// 手順:
-// 1. SIMULATOR_URL と SUPABASE_URL / SUPABASE_ANON_KEY を埋める
-// 2. jsmin / terser 等でminify
-// 3. 先頭に javascript:void( 末尾に ) を付けてブックマークに登録
-
-(function () {
-  var SIMULATOR_URL    = 'https://harug5152.github.io/ddr-flareskill-simulator/';
-  var SUPABASE_URL     = 'https://ddxzgrknjvxtvcukwngm.supabase.co';     // TODO
-  var SUPABASE_ANON_KEY= 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRkeHpncmtuanZ4dHZjdWt3bmdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM1ODM3MDMsImV4cCI6MjA4OTE1OTcwM30.UjWJWhI6g_j54qpr4okmwmGOna2bA33QGwULv1G-neM';                // TODO
-  var LS_KEY           = 'ddr_flare_uuid';
+function ddrImportBookmarklet(SIMULATOR_URL) {
+  var LS_KEY = 'ddr_flare_uuid_' + new URL(SIMULATOR_URL).origin;
+  function getLastUuid() { try { return localStorage.getItem(LS_KEY) || ''; } catch (_) { return ''; } }
 
   // ---- Extract data ----
   // 2026年公式ページリニューアル対応:
@@ -78,19 +70,27 @@
   var payload = {
     type: 'ddr-flare-actual-import',
     data: result,
-    suggestedParentUuid: localStorage.getItem(LS_KEY) || ''
+    suggestedParentUuid: getLastUuid()
   };
+  var attempts = 0;
   var timer = setInterval(function() {
+    if (child.closed || ++attempts > 120) { clearInterval(timer); window.removeEventListener('message', onMessage); return; }
     child.postMessage(payload, simulatorOrigin);
   }, 500);
   function onMessage(ev) {
-    if (ev.origin !== simulatorOrigin || !ev.data) return;
+    if (ev.origin !== simulatorOrigin || ev.source !== child || !ev.data) return;
     if (ev.data.type === 'ddr-flare-actual-import-ready') {
       clearInterval(timer);
+      setTimeout(function() { window.removeEventListener('message', onMessage); }, 30 * 60 * 1000);
     } else if (ev.data.type === 'ddr-flare-actual-import-saved' && ev.data.uuid) {
-      localStorage.setItem(LS_KEY, ev.data.uuid);
+      try { localStorage.setItem(LS_KEY, ev.data.uuid); } catch (_) {}
       window.removeEventListener('message', onMessage);
     }
   }
   window.addEventListener('message', onMessage);
-}());
+}
+
+function bookmarkletCode() {
+  const source=ddrImportBookmarklet.toString().replace(/^\s*\/\/.*$/gm,'').replace(/[\r\n]+/g,' ');
+  return 'javascript:void((' + source + ')(' + JSON.stringify(location.origin + location.pathname) + '))';
+}

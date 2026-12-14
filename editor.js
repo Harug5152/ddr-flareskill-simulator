@@ -1,0 +1,181 @@
+// Shared validation, backup and navigation helpers. No remote writes here.
+function jsArg(value) { return esc(JSON.stringify(String(value))); }
+function tierLabel(value) { return {SOON:'近いうち',MID:'中期',LONG:'長期'}[value]||''; }
+function newEntryId(prefix) {
+  return `${prefix}_${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)}_${simCounter++}`;
+}
+function isPreview() { return typeof PREVIEW_MODE !== 'undefined' && PREVIEW_MODE === true; }
+function markDirty() { simDirty = true; updateWorkflow(); }
+function storageKey(name) { return `ddr-${isPreview()?'preview-':''}${name}`; }
+function readRecent() {
+  try {
+    const items = JSON.parse(localStorage.getItem(storageKey('recent')) || '[]');
+    return Array.isArray(items) ? items.filter(x=>x && parseSharedUuid(x.uuid) && typeof x.title==='string').slice(0,6) : [];
+  } catch (_) { return []; }
+}
+function rememberRecord(uuid) {
+  if (!parseSharedUuid(uuid)) return;
+  try {
+    const items = [{uuid,title:simTitle || (currentRecordType==='actual'?'実績':'計画')+' '+uuid.slice(0,8)},...readRecent().filter(x=>x.uuid!==uuid)].slice(0,6);
+    localStorage.setItem(storageKey('recent'),JSON.stringify(items));
+    renderRecent();
+  } catch (_) { /* Browser storage is optional outside preview mode. */ }
+}
+function renderRecent() {
+  const el=document.getElementById('recent-list');
+  if(el) el.innerHTML=readRecent().map(x=>`<a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a>`).join('');
+}
+function updateWorkflow() {
+  const state=document.getElementById('record-state'), hint=document.getElementById('workflow-hint');
+  if(!state||!hint)return;
+  const hasData=CATS.some(c=>skillData[c].length)||simNewEntries.length;
+  state.textContent=simDirty?'未保存の変更':currentRecordType==='actual'&&hasData?'現在の実績':hasData?'保存済みの計画':'はじめに';
+  hint.textContent=!hasData?'① 成績を取り込む → ② ランクを試す → ③ 計画を保存':hasSimActive()?'結果を確認して「計画を保存」':simDirty?'変更を保存すると、URLで再開できます':'曲を選んで目標ランクを変更。実際の成績は変わりません。';
+}
+function validateEntry(entry, candidate=false) {
+  if(!entry || typeof entry!=='object' || Array.isArray(entry)) throw new Error('曲データの形式が不正です');
+  const diffs=['BEGINNER','BASIC','DIFFICULT','EXPERT','CHALLENGE'];
+  if(typeof entry.name!=='string'||!entry.name.trim()||entry.name.length>200)throw new Error('曲名が不正です');
+  if(!diffs.includes(entry.diff)&&!/^([bBDEC])(SP|DP)$/.test(entry.diff))throw new Error('難易度が不正です');
+  if(entry.style!=null&&!['SP','DP'].includes(entry.style))throw new Error('SP / DP が不正です');
+  if(!Number.isInteger(entry.level)||entry.level<1||entry.level>19||!Number.isInteger(entry.rankIdx)||entry.rankIdx<0||entry.rankIdx>10)throw new Error('レベル・ランクが不正です');
+  const fs=entry.fs??FLARE_TABLE[entry.level][entry.rankIdx];
+  if(!Number.isFinite(fs)||fs<0||fs>2000)throw new Error('スキル値が不正です');
+  const id=entry.id??`${entry.name}::${entry.diff}`;
+  if(typeof id!=='string'||!id||id.length>400||Object.hasOwn(Object.prototype,id))throw new Error('曲IDが不正です');
+  const value={id,name:entry.name,diff:entry.diff,level:entry.level,rankIdx:entry.rankIdx,fs,date:typeof entry.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date)?entry.date:'0000-00-00'};
+  if(entry.style)value.style=entry.style;
+  if(entry.note!=null){if(typeof entry.note!=='string')throw new Error('メモが不正です');value.note=entry.note.slice(0,140);}
+  if(['new','mod'].includes(entry._sim))value._sim=entry._sim;
+  if(candidate){
+    if(!CATS.includes(entry.cat)||!['SOON','MID','LONG'].includes(entry.tier))throw new Error('候補曲の形式が不正です');
+    value.cat=entry.cat;value.tier=entry.tier;
+  }
+  return value;
+}
+function validateSkillData(input) {
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('データの形式が不正です');
+  const result={};
+  for(const cat of CATS){
+    const entries=input[cat]??[];
+    if(!Array.isArray(entries)||entries.length>500)throw new Error('曲数または形式が不正です');
+    result[cat]=entries.map(e=>validateEntry(e));
+    if(new Set(result[cat].map(e=>e.id)).size!==result[cat].length)throw new Error('曲IDが重複しています');
+  }
+  return result;
+}
+function validatedBackup(input) {
+  if(!input||![1,2].includes(input.version??1)||!input.skillData)throw new Error('バックアップ形式が不正です');
+  const skillData=validateSkillData(input.skillData);
+  const candidates=input.candidateEntries??[];
+  if(!Array.isArray(candidates)||candidates.length>90)throw new Error('候補曲の形式が不正です');
+  const candidateEntries=candidates.map(e=>validateEntry(e,true));
+  if(new Set(candidateEntries.map(e=>e.id)).size!==candidateEntries.length)throw new Error('候補曲IDが重複しています');
+  if(CATS.some(c=>candidateEntries.filter(e=>e.cat===c).length>30))throw new Error('候補曲は各カテゴリ30曲までです');
+  const simNewEntries=(input.simNewEntries??[]);
+  if(!Array.isArray(simNewEntries)||simNewEntries.length>500)throw new Error('追加曲の形式が不正です');
+  const newEntries=simNewEntries.map(e=>{
+    if(!CATS.includes(e.cat))throw new Error('カテゴリが不正です');
+    return {...validateEntry(e),cat:e.cat};
+  });
+  const allIds=CATS.flatMap(c=>skillData[c].map(e=>e.id)).concat(newEntries.map(e=>e.id),candidateEntries.map(e=>e.id));
+  if(new Set(allIds).size!==allIds.length)throw new Error('曲IDが重複しています');
+  const updates=input.simUpdateEntries??[],deletions=input.simDeleteEntries??[];
+  for(const list of [updates,deletions]){
+    if(!Array.isArray(list)||list.length>1500)throw new Error('変更データが不正です');
+    for(const item of list){
+      if(!item||typeof item.id!=='string'||!CATS.includes(item.cat)||typeof item.entryId!=='string'||!skillData[item.cat].some(e=>e.id===item.entryId))throw new Error('変更先の曲が見つかりません');
+    }
+  }
+  if(updates.some(x=>!Number.isInteger(x.newRankIdx)||x.newRankIdx<0||x.newRankIdx>10))throw new Error('変更ランクが不正です');
+  const noteEdits=input.noteEdits??{};
+  if(typeof noteEdits!=='object'||!noteEdits||Array.isArray(noteEdits)||Object.values(noteEdits).some(v=>typeof v!=='string'||v.length>140))throw new Error('メモが不正です');
+  const target=input.targetSkill??null;
+  if(target!==null&&(!Number.isInteger(target)||target<0||target>94000))throw new Error('目標値が不正です');
+  const mappings=input.parentMappings??{};
+  if(!mappings||typeof mappings!=='object'||Array.isArray(mappings)||Object.values(mappings).some(v=>typeof v!=='string'))throw new Error('曲の対応付けが不正です');
+  return {skillData,candidateEntries,simNewEntries:newEntries,simUpdateEntries:updates.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId,newRankIdx:x.newRankIdx})),simDeleteEntries:deletions.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId})),noteEdits:{...noteEdits},targetSkill:target,comment:typeof input.comment==='string'?input.comment.slice(0,140):'',title:typeof input.title==='string'?input.title.slice(0,30):'',recordType:input.recordType==='actual'?'actual':'simulation',parentMappings:{...mappings},uuid:parseSharedUuid(input.uuid||'')||null,parentUuid:parseSharedUuid(input.parentUuid||'')||null};
+}
+function backupData() {
+  return {
+    version:2,exported_at:new Date().toISOString(),uuid:currentUUID,
+    recordType:currentRecordType,parentMappings,title:simTitle,
+    skillData,candidateEntries,noteEdits,simNewEntries,simUpdateEntries,simDeleteEntries,
+    targetSkill,comment:simComment,parentUuid:parentChain[0]?.uuid||null,
+  };
+}
+let cleanEditorSnapshot=null,cleanParentSnapshot=[],cleanSnapshotDirty=false;
+function checkpointEditor() {
+  cleanEditorSnapshot=JSON.parse(JSON.stringify(backupData()));
+  cleanParentSnapshot=JSON.parse(JSON.stringify(parentChain));
+  cleanSnapshotDirty=simDirty;
+}
+function resetToCheckpoint() {
+  if(!cleanEditorSnapshot)return;
+  restoreBackup(cleanEditorSnapshot);
+  parentChain=JSON.parse(JSON.stringify(cleanParentSnapshot));
+  simDirty=cleanSnapshotDirty;
+  render();
+}
+function validatedStoredRecord(input) {
+  const d=validatedBackup({version:2,skillData:input,candidateEntries:input._candidates,targetSkill:input._targetSkill,comment:input._comment,title:input._title,recordType:input._recordType,parentMappings:input._parentMappings,parentUuid:input._parentUuid});
+  return {...d.skillData,_candidates:d.candidateEntries,_targetSkill:d.targetSkill,_comment:d.comment,_title:d.title,_recordType:d.recordType,_parentMappings:d.parentMappings,_parentUuid:d.parentUuid};
+}
+function restoreBackup(input) {
+  const d=validatedBackup(input); // Validate everything before changing any state.
+  skillData=d.skillData;candidateEntries=d.candidateEntries;noteEdits=d.noteEdits;
+  simNewEntries=d.simNewEntries;simUpdateEntries=d.simUpdateEntries;simDeleteEntries=d.simDeleteEntries;
+  targetSkill=d.targetSkill;simComment=d.comment;simTitle=d.title;currentRecordType=d.recordType;
+  parentMappings=d.parentMappings;currentUUID=d.uuid;parentChain=[];
+  currentNoteId=null;editingCandId=null;editingNewId=null;bulkMode=false;bulkSelectedEntries.clear();
+  sessionStyle=detectStyleFromData(skillData)||detectStyleFromData({CLASSIC:simNewEntries,WHITE:[],GOLD:[]})||'SP';
+  sessionStyleLocked=CATS.some(c=>skillData[c].length>0);
+  document.getElementById('target-val').value=targetSkill??'';
+  document.getElementById('sim-comment-area').value=simComment;
+  onCommentInput(document.getElementById('sim-comment-area'));
+  document.getElementById('note-section').style.display='none';
+  document.getElementById('cand-note-section').style.display='none';
+  document.getElementById('btn-add-cand').textContent='+ 候補に追加';
+  document.getElementById('btn-add-cand').classList.remove('editing');
+  document.getElementById('btn-add-entry').textContent='+ 追加';
+  document.getElementById('btn-add-entry').classList.remove('editing');
+  history.replaceState(null,'',location.pathname+(currentUUID?'?id='+encodeURIComponent(currentUUID):''));
+  updateIdentityDisplay(currentUUID||'');
+  renderStyleUI();switchMode(CATS.some(c=>skillData[c].length)?'update':'new');
+  markDirty();render();
+  return d;
+}
+const dialogReturnFocus=new Map();
+function openDialog(id) {
+  const modal=document.getElementById(id);
+  dialogReturnFocus.set(id,document.activeElement);
+  modal.classList.add('on');
+  modal.querySelector('input,button,textarea,select')?.focus();
+}
+function closeDialog(id) {
+  document.getElementById(id).classList.remove('on');
+  dialogReturnFocus.get(id)?.focus();
+}
+function setupEditorUI() {
+  renderRecent();updateWorkflow();
+  document.getElementById('preview-banner').hidden=!isPreview();
+  for(const id of ['help-modal','ttl-modal','actual-import-modal','save-parent-modal','uuid-modal']){
+    const modal=document.getElementById(id),title=modal.querySelector('h2');
+    modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+    if(title){title.id=id+'-title';modal.setAttribute('aria-labelledby',title.id);}
+  }
+  document.addEventListener('keydown',event=>{
+    const modal=[...document.querySelectorAll('[role="dialog"].on')].pop();
+    if(modal){
+      if(event.key==='Escape'){event.preventDefault();closeDialog(modal.id);return;}
+      if(event.key==='Tab'){
+        const items=[...modal.querySelectorAll('button,input,select,textarea,a[href],summary')].filter(x=>!x.disabled&&x.getClientRects().length);
+        const first=items[0],last=items[items.length-1];
+        if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+        else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+      }
+    }else if((event.key==='Enter'||event.key===' ')&&event.target.matches('tr[tabindex]')){
+      event.preventDefault();event.target.click();
+    }
+  });
+}

@@ -1,0 +1,152 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {JSDOM,VirtualConsole}=require('jsdom');
+
+function app(t,storage={}){
+  const errors=[];
+  let html=fs.readFileSync('index.html','utf8').replace(/<script src="([^"]+)"><\/script>/g,(_,src)=>{
+    if(src==='config.js')return '<script>const PREVIEW_MODE=true;</script>';
+    if(src.startsWith('https:'))return '';
+    return '<script>'+fs.readFileSync(src,'utf8')+'</script>';
+  });
+  const dom=new JSDOM(html,{url:'https://preview.example/',runScripts:'dangerously',virtualConsole:new VirtualConsole().on('jsdomError',e=>errors.push(e)),beforeParse(w){
+    w.alert=message=>{w.lastAlert=message;};w.confirm=()=>true;w.scrollTo=()=>{};
+    for(const [key,value] of Object.entries(storage))w.localStorage.setItem(key,value);
+  }});
+  t.after(()=>dom.window.close());
+  assert.deepEqual(errors,[]);
+  const w=dom.window;
+  return {w,el:id=>w.document.getElementById(id),run:code=>w.eval(code),state:()=>JSON.parse(w.JSON.stringify(w.backupData()))};
+}
+async function sample(a){a.w.trySample();await a.w.prepareActualImport();}
+function add(a,name='新しい曲'){
+  a.el('n-name').value=name;a.el('n-cat').value='CLASSIC';a.w.addOrUpdateNewEntry();
+}
+
+test('manual-only plans can be saved; removing a new entry really removes it',async t=>{
+  const a=app(t);assert.equal(a.el('btn-save').disabled,true);
+  add(a);assert.equal(a.el('btn-save').disabled,false);
+  const id=a.state().simNewEntries[0].id;
+  a.w.editNewEntry(id);a.w.deleteSelectedEntry();
+  assert.equal(a.state().simNewEntries.length,0);
+  assert.equal(a.run('grandTotal(buildSimData())'),0);
+});
+
+test('apostrophes and hostile IDs stay data in generated click handlers',async t=>{
+  const a=app(t);await sample(a);
+  const row=[...a.w.document.querySelectorAll('#tbl-classic tbody tr')].find(r=>r.dataset.entryId==="I'm so Happy::EXPERT");
+  row.click();assert.equal(a.el('u-song').value,"I'm so Happy::EXPERT");
+  assert.equal(a.el('u-rank').value,'8');
+  add(a,"x');window.injected=true;//");
+  const last=[...a.w.document.querySelectorAll('#tbl-classic tbody tr')].find(r=>r.dataset.entryId===a.state().simNewEntries[0].id);last.click();
+  assert.equal(a.w.injected,undefined);
+  assert.equal(a.w.diffSpan('<img src=x onerror=alert(1)>',null),'');
+});
+
+test('backup round trip preserves pending additions, updates, deletions, targets, notes and candidates',async t=>{
+  const a=app(t);await sample(a);add(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);
+  a.el('u-cat').value='WHITE';a.w.refreshUpdateSongs();a.w.deleteSelectedEntry();
+  a.w.setTarget(90000);a.el('sim-comment-area').value='来月の目標';a.w.onCommentInput(a.el('sim-comment-area'));
+  a.w.switchMode('candidate');a.el('c-name').value='練習する曲';a.w.addCandidateEntry();
+  a.el('cand-note-area').value='メモ';a.w.onNoteInput(a.el('cand-note-area'));
+  const saved=a.state(),total=a.run('grandTotal(buildSimData())');
+  a.w.restoreBackup(saved);
+  const restored=a.state();delete saved.exported_at;delete restored.exported_at;
+  assert.deepEqual(restored,saved);assert.equal(a.run('grandTotal(buildSimData())'),total);
+  assert.equal(a.el('target-val').value,'90000');assert.equal(a.el('sim-comment-area').value,'来月の目標');
+});
+
+test('invalid backups are rejected before changing the current editor',async t=>{
+  const a=app(t);await sample(a);const previous=a.state();
+  const invalid=structuredClone(previous);invalid.skillData.CLASSIC[0].diff='<img src=x>';
+  assert.throws(()=>a.w.restoreBackup(invalid),/難易度/);
+  const after=a.state();delete previous.exported_at;delete after.exported_at;assert.deepEqual(after,previous);
+});
+
+test('metadata edits warn about unsaved changes; opening notes alone stays clean',async t=>{
+  const a=app(t);await sample(a);assert.equal(a.run('simDirty'),false);
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");assert.equal(a.run('simDirty'),false);
+  a.w.setTarget(90000);assert.equal(a.run('simDirty'),true);
+  await a.w.loadFromSupabase(a.state().uuid);assert.equal(a.run('simDirty'),false);
+  a.w.onCommentInput({value:'コメント'});assert.equal(a.run('simDirty'),true);
+  await a.w.loadFromSupabase(a.state().uuid);a.w.switchMode('candidate');a.w.addCandidateEntry();assert.equal(a.run('simDirty'),true);
+});
+
+test('save and reload allocate unique IDs, rebase changes and preserve history',async t=>{
+  const a=app(t);await sample(a);const original=a.state().uuid;add(a);
+  a.el('save-modal-title').value='計画1';await a.w.saveToSupabase(true);
+  const first=a.state().uuid;assert.notEqual(first,original);assert.equal(a.state().simNewEntries.length,0);
+  assert.equal(a.run('parentChain[0].uuid'),original);
+  await a.w.loadFromSupabase(first);add(a,'別の曲');
+  const ids=a.run('buildSimData().CLASSIC.map(e=>e.id)');assert.equal(new Set(ids).size,ids.length);
+  a.el('save-modal-title').value='計画2';await a.w.saveToSupabase(true);
+  assert.equal(a.run('parentChain[0].uuid'),first);
+  assert.equal(a.run('skillData.CLASSIC.filter(e=>e._sim==="new").length'),1);
+});
+
+test('double submit inserts once and storage errors leave the editor usable',async t=>{
+  const a=app(t);add(a);a.el('save-modal-title').value='計画';
+  await Promise.all([a.w.saveToSupabase(false),a.w.saveToSupabase(false)]);
+  assert.equal(Object.keys(JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'))).length,1);
+  a.run("supabaseClient={from(){return {insert(){return this},select(){return this},async single(){throw new Error('network failed')}}}}");
+  add(a);await a.w.saveToSupabase(false);
+  assert.equal(a.run('saveInFlight'),false);assert.equal(a.el('main').inert,false);assert.equal(a.run('simDirty'),true);
+  assert.match(a.el('import-status').textContent,/network failed/);
+});
+
+test('changing backup without a UUID clears the previous record identity',async t=>{
+  const a=app(t);await sample(a);const backup=a.state();backup.uuid=null;backup.title='';
+  a.w.restoreBackup(backup);assert.equal(a.state().uuid,null);assert.equal(a.w.location.search,'');
+  assert.equal(a.el('hd-uuid').style.display,'none');
+});
+
+test('bookmarklet targets the current preview URL and validates the sender window',t=>{
+  const a=app(t);const code=a.w.bookmarkletCode();
+  assert.match(code,/https:\/\/preview.example\//);assert.doesNotMatch(code,/harug5152.github.io/);
+  assert.doesNotMatch(code,/[\r\n]/);
+  assert.match(code,/ev.source !== child/);assert.match(code,/attempts > 120/);
+});
+
+test('365-day TTL warns only in the final 30 days',t=>{
+  const a=app(t);
+  for(const [days,expected] of [[334,false],[335,true],[365,true]]){
+    a.w.closeTTLModal();a.w.checkTTL(new Date(Date.now()-days*86400000).toISOString());
+    assert.equal(a.el('ttl-modal').classList.contains('on'),expected);
+  }
+});
+
+test('bookmarklet extracts official table structure and stops transfer after ready',t=>{
+  const a=app(t);
+  const fixture=new JSDOM(`<table class="theme-classic"><tbody><tr class="data"><td class="chart"><div class="music-name">I'm so Happy</div><div class="diff EXPERT"><span class="level">Lv.16</span></div></td><td class="skill-value">917</td><td class="flare-rank"><img src="flare_8.png"></td></tr></tbody></table>`,{url:'https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html',runScripts:'outside-only'});
+  t.after(()=>fixture.window.close());const w=fixture.window;
+  let opened,callback,cleared=false,payload;
+  const child={closed:false,postMessage(value){payload=value;}};
+  w.open=url=>{opened=url;return child;};w.setInterval=fn=>{callback=fn;return 1;};w.clearInterval=()=>{cleared=true;};
+  w.eval(a.w.bookmarkletCode().replace(/^javascript:/,''));
+  assert.equal(opened,'https://preview.example/?import=actual');callback();
+  assert.equal(payload.data.CLASSIC[0].style,'DP');assert.equal(payload.data.CLASSIC[0].fs,917);
+  assert.equal(payload.data.CLASSIC[0].rankIdx,8);assert.equal(payload.data.CLASSIC[0].level,16);
+  w.dispatchEvent(new w.MessageEvent('message',{origin:'https://preview.example',source:{},data:{type:'ddr-flare-actual-import-ready'}}));assert.equal(cleared,false);
+  w.dispatchEvent(new w.MessageEvent('message',{origin:'https://preview.example',source:child,data:{type:'ddr-flare-actual-import-ready'}}));assert.equal(cleared,true);
+});
+
+test('expired record extension failures are shown without claiming success',async t=>{
+  const a=app(t);await sample(a);
+  a.run("supabaseClient.rpc=async()=>({error:{message:'missing RPC'}})");
+  await a.w.loadFromSupabase(a.state().uuid);
+  assert.match(a.el('import-status').textContent,/延長に失敗/);
+  assert.equal(a.el('ttl-modal').classList.contains('on'),false);
+});
+
+test('reset restores the saved comment, target and candidates together',async t=>{
+  const a=app(t);await sample(a);
+  a.w.onCommentInput({value:'保存するメモ'});a.w.setTarget(90000);
+  a.el('save-modal-title').value='計画';await a.w.saveToSupabase(true);
+  a.w.onCommentInput({value:'編集中のメモ'});a.w.setTarget(93000);add(a);
+  a.w.switchMode('candidate');a.w.addCandidateEntry();a.w.resetSim();
+  assert.equal(a.state().comment,'保存するメモ');assert.equal(a.state().targetSkill,90000);
+  assert.equal(a.state().candidateEntries.length,0);assert.equal(a.state().simNewEntries.length,0);
+  assert.equal(a.run('simDirty'),false);
+});

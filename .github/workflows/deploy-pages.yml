@@ -28,7 +28,6 @@ jobs:
           cat > config.js <<EOF
           const SUPABASE_URL = '${{ secrets.SUPABASE_URL }}';
           const SUPABASE_ANON_KEY = '${{ secrets.SUPABASE_ANON_KEY }}';
-          const DISCORD_WEBHOOK_NEWINSERT = '${{ secrets.DISCORD_WEBHOOK_NEWINSERT }}';
           EOF
 
       - uses: actions/configure-pages@v5
@@ -39,6 +38,7 @@ jobs:
           cp index.html dist/
           cp config.js dist/
           cp favicon.png dist/
+          cp bookmarklet.js editor.js preview.js refresh.css dist/
 
       - uses: actions/upload-pages-artifact@v3
         with:

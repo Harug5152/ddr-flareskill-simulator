@@ -1,0 +1,8 @@
+services:
+  preview:
+    build: .
+    ports:
+      - "127.0.0.1:19000:80"
+    volumes:
+      - ./preview-config.js:/usr/share/nginx/html/config.js:ro
+    restart: unless-stopped

@@ -24,14 +24,28 @@ DDR のフレアスキルをシミュレーションするツール。ブック�
 | File | Description |
 |------|-------------|
 | `index.html` | シミュレータ本体 |
-| `bookmarklet.js` | フレアスキルページからデータを取得するブックマークレット。Supabase に POST |
+| `bookmarklet.js` | 公式ページの成績をシミュレータへ転送。登録コードは現在のサイトURLから生成 |
+| `editor.js` / `refresh.css` | 入力検証・バックアップ・画面の調整 |
 | `config.js` | Supabase 接続情報（gitignore 済み） |
 | `.github/workflows/deploy-pages.yml` | main ブランチ → GitHub Pages |
 | `.github/workflows/cleanup.yml` | 有効期限切れレコード削除（週次） |
+| `.github/workflows/database-health.yml` | DB API の定期疎通確認（6時間ごと） |
 
 ## Self-hosting
 
-Supabase プロジェクトを用意し、`bookmarklet.js` と `config.js` の接続情報を書き換えるだけで自分のスコアデータで動かせます。
+Supabase プロジェクトと `config.js` の接続情報を用意します。ブックマークレットの転送先は開いているサイトのURLから生成されます。
+
+## Preview
+
+`docker compose -f compose.preview.yml up -d --build` で `127.0.0.1:19000` にテスト版が起動します。HTTPS のリバースプロキシ経由で開いてください。保存先はそのブラウザの localStorage で、本番 Supabase への接続はありません。URL は同じブラウザ内でのみ再開できます。
+
+「サンプルで試す」から90譜面を取り込み、編集・保存・再読み込みを確認できます。公式データで試す場合は、テスト版の「使い方」からコピーしたブックマークレットを使います。テスト版と本番のブックマークレットは別登録です。
+
+`npm ci` → `npm test` で保存・復元・取り込みなどの回帰テストを実行します。
+
+定期疎通確認は既存の `SUPABASE_URL` / `SUPABASE_ANON_KEY` Secrets を使い、`uuid` を最大1件読み取ります。レコードの保存期限は更新しません。GitHub の公開リポジトリは60日間活動がないと定期実行が無効化されるため、Actions の稼働確認が必要です。無料プランの停止回避を保証するものではありません。
+
+Discord の保存通知用 Webhook は公開設定から除去しました。公開済みの古い Webhook は Discord 側で再発行してください。保存通知を再導入する場合はサーバー側で送信します。
 
 ## Data Policy
 
