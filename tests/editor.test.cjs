@@ -150,3 +150,97 @@ test('reset restores the saved comment, target and candidates together',async t=
   assert.equal(a.state().candidateEntries.length,0);assert.equal(a.state().simNewEntries.length,0);
   assert.equal(a.run('simDirty'),false);
 });
+
+test('saved plans retain totals, distributions and row colors after reload without a parent record',async t=>{
+  const a=app(t);await sample(a);
+  const original=a.state().uuid,before=a.run('grandTotal(skillData)');
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);add(a,'追加する曲');a.w.render();
+  const after=a.run('grandTotal(buildSimData())'),stats=a.w.buildStatsHtml();
+  const newId=a.state().simNewEntries[0].id;
+  a.el('save-modal-title').value='比較を残す';await a.w.saveToSupabase(false);
+  const savedId=a.state().uuid;
+  const records=JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'));
+  delete records[original];a.w.localStorage.setItem('ddr-preview-records-v1',JSON.stringify(records));
+  await a.w.loadFromSupabase(savedId);
+  assert.equal(a.run('grandTotal(comparisonContext().before)'),before);
+  assert.equal(a.run('grandTotal(comparisonContext().after)'),after);
+  assert.equal(a.w.buildStatsHtml(),stats);
+  assert.equal(a.el('mobile-total-before').textContent,before.toLocaleString());
+  assert.equal(a.el('mobile-total-after').textContent,after.toLocaleString());
+  assert.equal(a.el('mobile-total-delta').textContent,'+'+(after-before).toLocaleString());
+  const rows=[...a.w.document.querySelectorAll('#tbl-classic tbody tr')];
+  assert.ok(rows.find(r=>r.dataset.entryId==="I'm so Happy::EXPERT").classList.contains('sim-mod'));
+  assert.ok(rows.find(r=>r.dataset.entryId===newId).classList.contains('sim-in'));
+  const headers=[...a.el('sim-result').querySelector('table.stats-tbl').querySelectorAll('th')].map(e=>e.textContent);
+  assert.deepEqual(headers,['項目','前','後','差']);
+});
+
+test('a second edit and save compare to the immediately preceding saved values',async t=>{
+  const a=app(t);await sample(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);
+  a.el('save-modal-title').value='計画1';await a.w.saveToSupabase(true);
+  const firstTotal=a.run('grandTotal(skillData)');
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
+  assert.equal(a.run('grandTotal(comparisonContext().before)'),firstTotal);
+  assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),38);
+  a.el('save-modal-title').value='計画2';await a.w.saveToSupabase(true);
+  await a.w.loadFromSupabase(a.state().uuid);
+  assert.equal(a.run('grandTotal(comparisonContext().before)'),firstTotal);
+  assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),38);
+  assert.equal(a.el('mobile-total-delta').textContent,'+38');
+});
+
+test('legacy saved plans use their parent history when no comparison snapshot exists',async t=>{
+  const a=app(t);await sample(a);const before=a.run('grandTotal(skillData)');
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);
+  a.el('save-modal-title').value='旧形式';await a.w.saveToSupabase(true);
+  const uuid=a.state().uuid,records=JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'));
+  delete records[uuid].data._comparisonBase;
+  a.w.localStorage.setItem('ddr-preview-records-v1',JSON.stringify(records));
+  await a.w.loadFromSupabase(uuid);
+  assert.equal(a.run('grandTotal(comparisonContext().before)'),before);
+  assert.equal(a.el('mobile-total-delta').textContent,'+75');
+});
+
+test('mobile TOTAL remains available with the editor open and moves above the keyboard',async t=>{
+  const a=app(t);a.w.innerWidth=375;
+  assert.equal(a.el('mobile-total').hidden,true);await sample(a);
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
+  assert.ok(a.el('right').classList.contains('mob-open'));
+  assert.equal(a.el('mobile-total').hidden,false);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
+  assert.equal(a.el('mobile-total-delta').textContent,'+75');
+  a.w.innerHeight=800;Object.defineProperty(a.w,'visualViewport',{value:{height:550},configurable:true});
+  a.w.adjustBottomUI();assert.equal(a.el('mobile-total').style.bottom,'274px');
+});
+
+test('comparison survives backup restore and resetting subsequent edits',async t=>{
+  const a=app(t);await sample(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);
+  a.el('save-modal-title').value='保存';await a.w.saveToSupabase(false);
+  const backup=a.state();a.w.restoreBackup(backup);a.w.checkpointEditor();
+  assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),37);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
+  a.w.resetSim();
+  assert.equal(a.el('mobile-total-delta').textContent,'+37');
+});
+
+test('export appends a full-width legend beneath the tables and keeps fixed image widths',async t=>{
+  const a=app(t);await sample(a);const captures=[],draws=[];
+  const context={clearRect(){},fillRect(){},getImageData(){return {data:[0,0,0,255]};},drawImage(...args){draws.push(args);}};
+  a.w.HTMLCanvasElement.prototype.getContext=()=>context;
+  a.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
+  a.w.HTMLAnchorElement.prototype.click=()=>{};
+  a.w.html2canvas=async element=>{
+    captures.push({id:element.id,legend:element.classList.contains('export-legend'),text:element.textContent,width:element.style.width});
+    return {width:parseInt(element.style.width),height:element.classList.contains('export-legend')?30:100};
+  };
+  await a.w.saveAsImage();
+  assert.equal(a.w.lastAlert,undefined);assert.equal(captures.length,4);
+  assert.equal(captures.find(e=>e.id==='center').width,'950px');
+  assert.equal(captures.find(e=>e.id==='rpane-body').width,'360px');
+  const footer=captures.find(e=>e.legend);
+  assert.equal(footer.width,'1310px');assert.match(footer.text,/新規/);assert.match(footer.text,/変更/);
+  assert.equal(draws.length,4);assert.equal(draws[3][2],200);
+  assert.equal(a.w.document.querySelector('.export-legend'),null);
+});

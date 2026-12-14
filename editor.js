@@ -26,11 +26,44 @@ function renderRecent() {
   if(el) el.innerHTML=readRecent().map(x=>`<a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a>`).join('');
 }
 function updateWorkflow() {
-  const state=document.getElementById('record-state'), hint=document.getElementById('workflow-hint');
-  if(!state||!hint)return;
+  const state=document.getElementById('record-state');
+  if(!state)return;
   const hasData=CATS.some(c=>skillData[c].length)||simNewEntries.length;
-  state.textContent=simDirty?'未保存の変更':currentRecordType==='actual'&&hasData?'現在の実績':hasData?'保存済みの計画':'はじめに';
-  hint.textContent=!hasData?'① 成績を取り込む → ② ランクを試す → ③ 計画を保存':hasSimActive()?'結果を確認して「計画を保存」':simDirty?'変更を保存すると、URLで再開できます':'曲を選んで目標ランクを変更。実際の成績は変わりません。';
+  state.textContent=simDirty?'未保存':currentRecordType==='actual'?'実績':'計画';
+  document.getElementById('workflow-bar').hidden=!hasData;
+}
+let savedComparisonBase=null;
+function comparisonFromHistory() {
+  const parent=parentChain[0]?.data;
+  if(!parent)return null;
+  if(currentRecordType==='simulation'||recordTypeOf(parent)==='actual')return parent;
+  return parent._comparisonBase||parentChain[1]?.data||null;
+}
+function comparisonContext() {
+  const baseline=hasSimActive()?skillData:savedComparisonBase||comparisonFromHistory();
+  return {before:baseline||skillData,after:buildSimData(),available:!!baseline};
+}
+function comparisonSnapshot(data) {
+  return data?Object.fromEntries(CATS.map(cat=>[cat,data[cat]])):null;
+}
+function legendHtml() {
+  const items=showSimColors?[['new','新規'],['mod','変更']]:[];
+  if(showSimOut)items.push(['out','圏外・除外']);
+  if(document.querySelector('tr.plan-achieved,tr.plan-partial,tr.plan-unmet'))items.push(['achieved','達成'],['partial','進行中'],['unmet','未達']);
+  if(document.querySelector('tr.actual-change'))items.push(['actual','実績差分']);
+  return items.map(([kind,label])=>`<span class="legend-item"><i class="legend-swatch legend-${kind}" aria-hidden="true"></i>${label}</span>`).join('');
+}
+function renderComparisonExtras() {
+  const {before,after}=comparisonContext();
+  const base=grandTotal(before),total=grandTotal(after),delta=total-base;
+  const floating=document.getElementById('mobile-total');
+  floating.hidden=CATS.every(c=>after[c].length===0);
+  document.getElementById('mobile-total-before').textContent=base.toLocaleString();
+  document.getElementById('mobile-total-after').textContent=total.toLocaleString();
+  const change=document.getElementById('mobile-total-delta');
+  change.textContent=dStr(delta);change.className=dCls(delta);
+  const legend=document.getElementById('score-legend');
+  legend.innerHTML=legendHtml();legend.hidden=floating.hidden||!legend.innerHTML;
 }
 function validateEntry(entry, candidate=false) {
   if(!entry || typeof entry!=='object' || Array.isArray(entry)) throw new Error('曲データの形式が不正です');
@@ -94,7 +127,8 @@ function validatedBackup(input) {
   if(target!==null&&(!Number.isInteger(target)||target<0||target>94000))throw new Error('目標値が不正です');
   const mappings=input.parentMappings??{};
   if(!mappings||typeof mappings!=='object'||Array.isArray(mappings)||Object.values(mappings).some(v=>typeof v!=='string'))throw new Error('曲の対応付けが不正です');
-  return {skillData,candidateEntries,simNewEntries:newEntries,simUpdateEntries:updates.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId,newRankIdx:x.newRankIdx})),simDeleteEntries:deletions.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId})),noteEdits:{...noteEdits},targetSkill:target,comment:typeof input.comment==='string'?input.comment.slice(0,140):'',title:typeof input.title==='string'?input.title.slice(0,30):'',recordType:input.recordType==='actual'?'actual':'simulation',parentMappings:{...mappings},uuid:parseSharedUuid(input.uuid||'')||null,parentUuid:parseSharedUuid(input.parentUuid||'')||null};
+  const comparisonBase=input.comparisonBase==null?null:validateSkillData(input.comparisonBase);
+  return {skillData,candidateEntries,comparisonBase,simNewEntries:newEntries,simUpdateEntries:updates.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId,newRankIdx:x.newRankIdx})),simDeleteEntries:deletions.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId})),noteEdits:{...noteEdits},targetSkill:target,comment:typeof input.comment==='string'?input.comment.slice(0,140):'',title:typeof input.title==='string'?input.title.slice(0,30):'',recordType:input.recordType==='actual'?'actual':'simulation',parentMappings:{...mappings},uuid:parseSharedUuid(input.uuid||'')||null,parentUuid:parseSharedUuid(input.parentUuid||'')||null};
 }
 function backupData() {
   return {
@@ -102,6 +136,7 @@ function backupData() {
     recordType:currentRecordType,parentMappings,title:simTitle,
     skillData,candidateEntries,noteEdits,simNewEntries,simUpdateEntries,simDeleteEntries,
     targetSkill,comment:simComment,parentUuid:parentChain[0]?.uuid||null,
+    comparisonBase:comparisonSnapshot(savedComparisonBase||comparisonFromHistory()),
   };
 }
 let cleanEditorSnapshot=null,cleanParentSnapshot=[],cleanSnapshotDirty=false;
@@ -118,12 +153,13 @@ function resetToCheckpoint() {
   render();
 }
 function validatedStoredRecord(input) {
-  const d=validatedBackup({version:2,skillData:input,candidateEntries:input._candidates,targetSkill:input._targetSkill,comment:input._comment,title:input._title,recordType:input._recordType,parentMappings:input._parentMappings,parentUuid:input._parentUuid});
-  return {...d.skillData,_candidates:d.candidateEntries,_targetSkill:d.targetSkill,_comment:d.comment,_title:d.title,_recordType:d.recordType,_parentMappings:d.parentMappings,_parentUuid:d.parentUuid};
+  const d=validatedBackup({version:2,skillData:input,candidateEntries:input._candidates,targetSkill:input._targetSkill,comment:input._comment,title:input._title,recordType:input._recordType,parentMappings:input._parentMappings,parentUuid:input._parentUuid,comparisonBase:input._comparisonBase});
+  return {...d.skillData,_candidates:d.candidateEntries,_targetSkill:d.targetSkill,_comment:d.comment,_title:d.title,_recordType:d.recordType,_parentMappings:d.parentMappings,_parentUuid:d.parentUuid,_comparisonBase:d.comparisonBase};
 }
 function restoreBackup(input) {
   const d=validatedBackup(input); // Validate everything before changing any state.
   skillData=d.skillData;candidateEntries=d.candidateEntries;noteEdits=d.noteEdits;
+  savedComparisonBase=d.comparisonBase;
   simNewEntries=d.simNewEntries;simUpdateEntries=d.simUpdateEntries;simDeleteEntries=d.simDeleteEntries;
   targetSkill=d.targetSkill;simComment=d.comment;simTitle=d.title;currentRecordType=d.recordType;
   parentMappings=d.parentMappings;currentUUID=d.uuid;parentChain=[];

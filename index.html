@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261214-2">
+<link rel="stylesheet" href="refresh.css?v=20261215-3">
 </head>
 <body>
 
@@ -918,7 +918,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <div id="sim-badge">試算中</div>
 </div>
 
-<div id="preview-banner" hidden>テスト版 · 保存データはこのブラウザ内だけに残ります。<button onclick="trySample()">サンプルで試す</button></div>
+<div id="preview-banner" hidden>テスト版 · ブラウザ内に保存<button onclick="trySample()">サンプルで試す</button></div>
 <div id="import-bar">
   <span id="import-status"></span>
   <div style="flex:1"></div>
@@ -930,11 +930,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div></details>
   <input type="file" id="json-file-input" accept=".json,application/json" hidden onchange="importJSONFile(this)">
 </div>
-<div id="workflow-bar"><span id="record-state">はじめに</span><span id="workflow-hint"></span></div>
+<div id="workflow-bar" hidden><span id="record-state"></span></div>
 <div id="empty-banner">
-  <div class="empty-title">次のランクまで、あとどれくらい？</div>
-  <div class="empty-desc">DDRの成績を取り込んで、ランクアップ後のスキルを試せます。</div>
-  <div class="empty-actions"><button class="btn-sm btn-green" onclick="openHelp()">成績を取り込む</button><button class="btn-sm" onclick="switchMode('new');openMobRpane()">手入力で試す</button></div>
+  <div class="empty-actions"><button class="btn-sm btn-green" onclick="openHelp()">成績を取り込む</button><button class="btn-sm" onclick="switchMode('new');openMobRpane()">手入力</button></div>
   <div id="recent-list"></div>
 </div>
 <div id="import-hint">手入力で試算中。DDRの成績は「その他」から取り込めます。</div>
@@ -1167,6 +1165,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
+<div id="score-legend" class="score-legend" aria-label="色の凡例" hidden></div>
+<div id="mobile-total" role="status" aria-live="polite" aria-label="合計フレアスキル" hidden>
+  <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
+  <div class="mobile-total-values"><span id="mobile-total-before"></span><span class="total-arrow">→</span><strong id="mobile-total-after"></strong></div>
+</div>
 <div id="mob-footer"></div>
 <div id="mob-overlay" onclick="closeMobRpane()"></div>
 <button id="mob-fab" onclick="toggleMobRpane()" aria-label="編集パネルを開く">編集</button>
@@ -1179,10 +1182,10 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       <div class="help-section"><h3>成績を取り込む</h3><ol style="padding-left:20px">
         <li>「コードをコピー」して、ブックマークのURL欄に貼り付ける。</li>
         <li>DDR公式の <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_single.html" target="_blank" rel="noopener">SP</a> / <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html" target="_blank" rel="noopener">DP</a> のフレアスキルページで実行。</li>
-        <li>開いた画面で「取り込んで始める」。</li>
+        <li>開いた画面で「取り込む」。</li>
       </ol><div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
-      <div class="help-section"><h3>ランクを試す</h3><p>曲を選び、目標ランクを変更。新しい曲は「曲を追加」から。練習候補は合計に含まれません。</p></div>
-      <div class="help-section"><h3>保存・再開</h3><p>「計画を保存」して、URLをブックマーク。画像やXでも共有できます。</p></div>
+      <div class="help-section"><h3>ランクを試す</h3><p>曲を選んでランクを変更。新しい曲は「曲を追加」から。</p></div>
+      <div class="help-section"><h3>保存・再開</h3><p>保存したURLで再開。画像・Xで共有。</p></div>
       <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式でブックマークレットを再実行。「前回の計画と比較」に保存した計画のURLを指定します。</p></details>
       <details class="help-section"><summary>保存データについて</summary><p>URLを知る人は閲覧できます。最終アクセスから365日を超えると週次削除の対象です。バックアップは「その他」から。</p><p>取得するのは曲名・難易度・レベル・フレアランク・スキル値のみ。アカウント情報は取得しません。</p></details>
       <p style="font-size:11px;color:var(--tp-text-3)">KONAMI・DDR Worldとは無関係の非公式ツールです。<a href="https://x.com/harug_game" target="_blank" rel="noopener">@harug_game</a></p>
@@ -1219,7 +1222,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
     <div id="actual-import-status" style="font-size:11px;color:var(--tp-text-3);margin:8px 0;"></div>
     <div id="actual-import-mappings"></div>
     <div class="modal-actions">
-      <button id="actual-import-next" class="btn-modal btn-modal-green" onclick="prepareActualImport()">取り込んで始める</button>
+      <button id="actual-import-next" class="btn-modal btn-modal-green" onclick="prepareActualImport()">取り込む</button>
       <button class="btn-modal btn-close" onclick="closeActualImportModal()">キャンセル</button>
     </div>
   </div>
@@ -1248,7 +1251,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <div id="uuid-modal">
   <div class="modal-box">
     <h2>保存完了</h2>
-    <p>このURLで再開できます。ブックマークしておきましょう。</p>
+    <p>このURLで再開できます。</p>
     <div class="modal-url" id="modal-url-text"></div>
     <div class="modal-actions">
       <button class="btn-modal btn-copy" onclick="copyModalURL()">URLをコピー</button>
@@ -1260,9 +1263,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261214-2"></script>
-<script src="preview.js?v=20261214-2"></script>
-<script src="editor.js?v=20261214-2"></script>
+<script src="bookmarklet.js?v=20261215-3"></script>
+<script src="preview.js?v=20261215-3"></script>
+<script src="editor.js?v=20261215-3"></script>
 <script>
 // ============================================================
 // Constants
@@ -1433,8 +1436,9 @@ function recordTypeOf(data){ return data&&data._recordType==='actual'?'actual':'
 
 function renderTable(cat){
   const tbody=document.querySelector(`#tbl-${cat.toLowerCase()} tbody`);
-  const simD  =buildSimData();
-  const baseT30=top30(skillData[cat]);
+  const comparison=comparisonContext();
+  const simD=comparison.after;
+  const baseT30=top30(comparison.before[cat]);
   const newT30 =top30(simD[cat]);
   const baseTotal=baseT30.reduce((s,e)=>s+e.fs,0);
   const newTotal =newT30.reduce((s,e)=>s+e.fs,0);
@@ -1442,7 +1446,7 @@ function renderTable(cat){
   const baseIds=new Set(baseT30.map(e=>e.id));
   const newIds =new Set(newT30.map(e=>e.id));
   const simNewIds=new Set(simNewEntries.map(e=>e.id));
-  const updIds=new Set(simUpdateEntries.filter(u=>u.cat===cat).map(u=>u.entryId));
+  const beforeById=new Map(comparison.before[cat].map(e=>[e.id,e]));
   const comparisonParent=currentRecordType==='actual'&&parentChain.length?parentChain[0].data:null;
   const comparisonType=recordTypeOf(comparisonParent);
   const planMode=!!comparisonParent&&comparisonType==='simulation';
@@ -1460,11 +1464,11 @@ function renderTable(cat){
   });
   const baseline=planMode&&parentChain[1]?(parentChain[1].data||null):null;
   const baselineById=new Map((baseline?(baseline[cat]||[]):[]).map(e=>[entryKey(e),e]));
-  const actualBaseIds=new Set(baseT30.map(e=>entryKey(e)));
+  const actualBaseIds=new Set(top30(skillData[cat]).map(e=>entryKey(e)));
 
   document.getElementById(`fs-${cat.toLowerCase()}`).textContent=newTotal.toLocaleString();
   const dEl=document.getElementById(`d-${cat.toLowerCase()}`);
-  if(hasSimActive()&&delta!==0){
+  if(comparison.available&&delta!==0){
     dEl.textContent=dStr(delta);
     dEl.style.color=delta>0?'#48d898':'#d84848';
   } else { dEl.textContent=''; }
@@ -1491,9 +1495,9 @@ function renderTable(cat){
       if(showSimColors) cls='sim-in row-clickable';
       onclick=`onclick="editNewEntry(${jsArg(e.id)})"`;
     } else {
-      if(showSimColors&&updIds.has(e.id)) cls='sim-mod row-clickable';
-      else if(showSimColors&&e._sim==='new') cls='sim-in row-clickable';
-      else if(showSimColors&&e._sim==='mod') cls='sim-mod row-clickable';
+      const beforeEntry=beforeById.get(e.id);
+      if(showSimColors&&!beforeEntry)cls='sim-in row-clickable';
+      else if(showSimColors&&(beforeEntry.rankIdx!==e.rankIdx||beforeEntry.fs!==e.fs))cls='sim-mod row-clickable';
       if(bulkMode){
         bulkChk=true;
         if(bulkSelectedEntries.has(cat+'::'+e.id)) cls+=' bulk-selected';
@@ -1540,7 +1544,7 @@ function renderTable(cat){
       <td class="fsv">${e.fs}</td>
     </tr>`;
   });
-  if(showSimOut&&actualMode) top30(parentEntries).filter(e=>!actualBaseIds.has(entryKey(e))).forEach(e=>{
+  if(showSimOut&&actualMode) top30(parentEntries).filter(e=>!actualBaseIds.has(entryKey(e))&&!removedRows.some(r=>r.id===e.id)).forEach(e=>{
     html+=`<tr class="actual-change actual-out">
       <td class="pos">-</td>
       <td class="sname" title="${esc(e.name)}">${esc(e.name)}</td>
@@ -1605,8 +1609,9 @@ function renderPendingList(entries, elId, editFn, removeFn) {
 
 function renderSimResult(){
   const el=document.getElementById('sim-result');
-  const grandBase=grandTotal(skillData);
-  const grandNew =grandTotal(buildSimData());
+  const comparison=comparisonContext();
+  const grandBase=grandTotal(comparison.before);
+  const grandNew=grandTotal(comparison.after);
   const gDelta   =grandNew-grandBase;
   const rankBase =getRank(grandBase);
   const rankNew  =getRank(grandNew);
@@ -1647,25 +1652,20 @@ function renderSimResult(){
     }
   }
 
-  // Per-cat summary
   let catsHtml='';
   let allAdded=[],allRemoved=[],allMod=[];
   for(const cat of CATS){
-    const baseT=catTotal(skillData[cat]);
-    const newT =catTotal(buildSimData()[cat]);
-    const d=newT-baseT;
-    catsHtml+=`<div class="sr-catline"><span>${cat}</span>
-      <span>${baseT.toLocaleString()} → ${newT.toLocaleString()} <span class="cd ${dCls(d)}">(${dStr(d)})</span></span>
-    </div>`;
-    const b30=top30(skillData[cat]),n30=top30(buildSimData()[cat]);
-    const bIds=new Set(b30.map(e=>e.id)),nIds=new Set(n30.map(e=>e.id));
-    const snIds=new Set(simNewEntries.filter(e=>e.cat===cat).map(e=>e.id));
-    n30.filter(e=>!bIds.has(e.id)&&snIds.has(e.id)).forEach(e=>allAdded.push({...e,cat}));
-    b30.filter(e=>!nIds.has(e.id)).forEach(e=>allRemoved.push({...e,cat}));
-    simUpdateEntries.filter(u=>u.cat===cat).forEach(u=>{
-      const oe=skillData[cat].find(e=>e.id===u.entryId);
-      const ne=buildSimData()[cat].find(e=>e.id===u.entryId);
-      if(oe&&ne&&oe.rankIdx!==ne.rankIdx)allMod.push({oe,ne});
+    const baseT=catTotal(comparison.before[cat]),newT=catTotal(comparison.after[cat]),d=newT-baseT;
+    catsHtml+=`<div class="sr-catline"><span>${cat}</span><span>${baseT.toLocaleString()} → ${newT.toLocaleString()} <span class="cd ${dCls(d)}">(${dStr(d)})</span></span></div>`;
+    const beforeEntries=comparison.before[cat],afterEntries=comparison.after[cat];
+    const b30=top30(beforeEntries),n30=top30(afterEntries);
+    const beforeById=new Map(beforeEntries.map(e=>[e.id,e]));
+    const newIds=new Set(n30.map(e=>e.id));
+    n30.filter(e=>!beforeById.has(e.id)).forEach(e=>allAdded.push({...e,cat}));
+    b30.filter(e=>!newIds.has(e.id)).forEach(e=>allRemoved.push({...e,cat}));
+    afterEntries.forEach(ne=>{
+      const oe=beforeById.get(ne.id);
+      if(oe&&(oe.rankIdx!==ne.rankIdx||oe.fs!==ne.fs))allMod.push({oe,ne});
     });
   }
 
@@ -1689,7 +1689,7 @@ function renderSimResult(){
   el.innerHTML=`
     <div class="sr-block">
       <div class="sr-delta">
-        <div style="font-size:12px;color:#484860;margin-bottom:4px;">${grandBase.toLocaleString()} → ${grandNew.toLocaleString()}</div>
+        <div class="sr-before-after">${grandBase.toLocaleString()} → ${grandNew.toLocaleString()}</div>
         <div class="dv ${dCls(gDelta)}">${dStr(gDelta)}</div>
         <div class="dl">TOTAL FLARE SKILL</div>
       </div>
@@ -1705,7 +1705,8 @@ function renderSimResult(){
 }
 
 function buildStatsHtml(){
-  const simD=hasSimActive()?buildSimData():null;
+  const comparison=comparisonContext();
+  const simD=comparison.available?comparison.after:null;
   function dist(data,cat){
     const d={};
     top30(data[cat]).forEach(e=>{const k=`Lv${e.level} ${RANK_NAMES[e.rankIdx]}`;d[k]=(d[k]||0)+1;});
@@ -1713,7 +1714,7 @@ function buildStatsHtml(){
   }
   let html='<div class="sr-changes" style="margin-bottom:8px"><div class="sr-ch-title">STATS</div>';
   for(const cat of CATS){
-    const bd=dist(skillData,cat);
+    const bd=dist(comparison.before,cat);
     const sd=simD?dist(simD,cat):null;
     const keys=[...new Set([...Object.keys(bd),...(sd?Object.keys(sd):[])])]
       .sort((a,b)=>{
@@ -1723,7 +1724,7 @@ function buildStatsHtml(){
         return RANK_NAMES.indexOf(br)-RANK_NAMES.indexOf(ar);
       });
     html+=`<div class="stats-cat-title ${cat.toLowerCase()}" style="margin-top:8px">${cat}</div>
-      <table class="stats-tbl"><thead><tr><th>項目</th><th>現在</th>${sd?'<th>SIM</th><th>Δ</th>':''}</tr></thead><tbody>`;
+      <table class="stats-tbl"><thead><tr><th>項目</th>${sd?'<th>前</th><th>後</th><th>差</th>':'<th>譜面数</th>'}</tr></thead><tbody>`;
     for(const k of keys){
       const bv=bd[k]||0;
       const sv=sd?(sd[k]||0):null;
@@ -1795,6 +1796,7 @@ function render(){
   updateWorkflow();
   CATS.forEach(renderTable);
   renderHeader();
+  renderComparisonExtras();
   renderTarget();
   renderParentSection();
   updateSaveBtnLabel();
@@ -2315,7 +2317,9 @@ function adjustBottomUI(){
   const fab=document.getElementById('mob-fab');
   if(fab) fab.style.bottom=base+'px';
   const footer=document.getElementById('mob-footer');
-  if(footer) footer.style.height=(80+extra)+'px';
+  if(footer) footer.style.height=(100+extra)+'px';
+  const floating=document.getElementById('mobile-total');
+  if(floating)floating.style.bottom=base+'px';
 }
 if(window.visualViewport) window.visualViewport.addEventListener('resize',adjustBottomUI);
 window.addEventListener('resize',adjustBottomUI);
@@ -2472,7 +2476,7 @@ function shareOnX(){
   const comment=simComment.trim();
   const allEntries=[...CATS.flatMap(c=>skillData[c]),...simNewEntries];
   const style=allEntries.length>0?(allEntries[0].style||'SP'):'SP';
-  const baseVal=grandTotal(skillData);
+  const baseVal=grandTotal(comparisonContext().before);
   const simVal=grandTotal(buildSimData());
   const diff=simVal-baseVal;
   const diffStr=(diff>=0?'+':'')+diff.toLocaleString();
@@ -2651,20 +2655,29 @@ async function saveAsImage(){
     headerClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${HEADER_W}px;display:flex;align-items:center;background:linear-gradient(180deg,#0e0e20 0%,#090910 100%);padding:10px 20px;gap:18px;`;
     imageClones.push(headerClone);document.body.appendChild(headerClone);
 
+    const legendClone=document.createElement('div');
+    legendClone.className='score-legend export-legend';
+    legendClone.innerHTML=legendHtml();
+    legendClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${HEADER_W}px;display:flex;gap:16px;flex-wrap:wrap;padding:8px 16px;background:#08080f;color:#a4aebb;font-size:10px;`;
+    imageClones.push(legendClone);document.body.appendChild(legendClone);
+
     // html2canvas未対応の色関数（color-mix()等）を正規化
     normalizeCloneColors(headerClone);
     normalizeCloneColors(centerClone);
     normalizeCloneColors(rpaneClone);
+    normalizeCloneColors(legendClone);
 
-    const [hc,cc,rc]=await Promise.all([
+    const [hc,cc,rc,lc]=await Promise.all([
       html2canvas(headerClone,opts),
       html2canvas(centerClone,opts),
       html2canvas(rpaneClone,opts),
+      html2canvas(legendClone,opts),
     ]);
 
     document.body.removeChild(headerClone);
     document.body.removeChild(centerClone);
     document.body.removeChild(rpaneClone);
+    document.body.removeChild(legendClone);
     document.body.style.zoom=origZoom;
 
     // header全幅 + center/right横並び
@@ -2672,13 +2685,14 @@ async function saveAsImage(){
     const bodyH=Math.max(cc.height,rc.height);
     const combined=document.createElement('canvas');
     combined.width=Math.max(hc.width,bodyW);
-    combined.height=hc.height+bodyH;
+    combined.height=hc.height+bodyH+lc.height;
     const ctx=combined.getContext('2d');
     ctx.fillStyle='#08080f';
     ctx.fillRect(0,0,combined.width,combined.height);
     ctx.drawImage(hc,0,0,combined.width,hc.height);
     ctx.drawImage(cc,0,hc.height);
     ctx.drawImage(rc,cc.width,hc.height);
+    ctx.drawImage(lc,0,hc.height+bodyH,combined.width,lc.height);
 
     const a=document.createElement('a');
     a.download=`flare-skill-${new Date().toISOString().slice(0,10)}.png`;
@@ -2724,7 +2738,7 @@ function receiveActualImport(data,source,origin,suggestedParentUuid){
   document.getElementById('actual-import-status').textContent='';
   document.getElementById('actual-import-mappings').innerHTML='';
   const btn=document.getElementById('actual-import-next');
-  btn.disabled=false;btn.textContent='取り込んで始める';btn.onclick=prepareActualImport;
+  btn.disabled=false;btn.textContent='取り込む';btn.onclick=prepareActualImport;
   openDialog('actual-import-modal');
 }
 
@@ -2852,7 +2866,7 @@ async function loadFromSupabase(uuid){
     if(seq!==loadSequence)return;
     if(error||!data)throw new Error(isPreview()?'このブラウザにデータがありません':'データがありません。URLか保存期限を確認してください');
     const loaded=data.data;
-    restoreBackup({version:2,uuid,skillData:loaded,candidateEntries:loaded._candidates||[],targetSkill:loaded._targetSkill,comment:loaded._comment,title:loaded._title,recordType:recordTypeOf(loaded),parentMappings:loaded._parentMappings});
+    restoreBackup({version:2,uuid,skillData:loaded,candidateEntries:loaded._candidates||[],targetSkill:loaded._targetSkill,comment:loaded._comment,title:loaded._title,recordType:recordTypeOf(loaded),parentMappings:loaded._parentMappings,comparisonBase:loaded._comparisonBase});
     parentChain=await fetchParentChain(loaded._parentUuid);
     if(seq!==loadSequence)return;
     simDirty=false;render();rememberRecord(uuid);checkpointEditor();
@@ -2874,13 +2888,14 @@ async function saveToSupabase(useParent){
   saveInFlight=true;btn.textContent='保存中…';btn.disabled=true;main.inert=true;
   try{
     const saveData=buildSimData(true);
+    saveData._comparisonBase=JSON.parse(JSON.stringify(skillData));
     const title=document.getElementById('save-modal-title').value.trim().slice(0,30);
     saveData._candidates=candidateEntries.map(e=>noteEdits[e.id]!==undefined?{...e,note:noteEdits[e.id]}:e);
     saveData._targetSkill=targetSkill;saveData._comment=simComment;saveData._title=title;saveData._recordType='simulation';
     if(useParent&&currentUUID)saveData._parentUuid=currentUUID;
     const{data,error}=await supabaseClient.from('skill_data').insert({data:saveData}).select('uuid').single();
     if(error||!data)throw new Error(error?.message||'保存できませんでした');
-    restoreBackup({version:2,uuid:data.uuid,skillData:saveData,candidateEntries:saveData._candidates,targetSkill,comment:simComment,title,recordType:'simulation'});
+    restoreBackup({version:2,uuid:data.uuid,skillData:saveData,candidateEntries:saveData._candidates,targetSkill,comment:simComment,title,recordType:'simulation',comparisonBase:saveData._comparisonBase});
     parentChain=await fetchParentChain(saveData._parentUuid);
     simDirty=false;render();rememberRecord(data.uuid);checkpointEditor();setStatus('計画を保存しました');showModal(data.uuid);
   }catch(error){setStatus('保存失敗: '+error.message,true);}
