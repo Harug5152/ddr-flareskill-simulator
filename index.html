@@ -1178,7 +1178,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       <div class="help-section">
         <h3>概要</h3>
         <p>DDR のフレアスキルをシミュレーションする非公式ツールです。ブックマークレットで DDR World から自分のスコアデータを取得し、新規スコアの追加・既存スコアの更新・削除によってスキル合計値がどう変わるかをシミュレーションできます。シミュレーション結果は URL で保存・共有でき、画像としてダウンロードすることもできます。</p>
-        <p style="margin-top:6px;">保存データは<strong>最終アクセスから 90 日</strong>で自動削除されます。「JSONとしてDL」でのバックアップを推奨します。</p>
+        <p style="margin-top:6px;">保存データは<strong>最終アクセスから 365 日</strong>を超えると週次処理で自動削除されます。「JSONとしてDL」でのバックアップを推奨します。</p>
         <p style="margin-top:6px;font-size:11px;">※ 本ツールは KONAMI および DDR World と無関係の非公式ツールです。</p>
       </div>
 
@@ -1251,7 +1251,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       <div class="help-section">
         <h3>データの有効期限</h3>
         <ul>
-          <li>保存データは<strong>最終アクセスから 90 日</strong>で自動削除されます。</li>
+          <li>保存データは<strong>最終アクセスから 365 日</strong>を超えると毎週日曜 9:00（日本時間）の処理で自動削除されます。</li>
           <li>URL にアクセスするたびに有効期限が延長されます。</li>
           <li>期限が近づくと警告が表示されます。「JSONとしてDL」でバックアップを保存しておくことを推奨します。</li>
         </ul>
@@ -2988,13 +2988,13 @@ async function saveToSupabase(useParent){
 // ============================================================
 function checkTTL(lastAccessed){
   const days=Math.floor((Date.now()-new Date(lastAccessed))/(1000*60*60*24));
-  const daysLeft=90-days;
+  const daysLeft=365-days;
   if(daysLeft<=30) showTTLModal(daysLeft);
 }
 function showTTLModal(daysLeft){
   const msg=daysLeft<=0
-    ?'90日間アクセスがなかったため、このデータは削除対象になっていました。今回のアクセスにより90日間延長されました。JSONダウンロードでバックアップすることをお勧めします。'
-    :`データの有効期限まで残り <strong>${daysLeft}日</strong> です。アクセスにより90日間延長されました。`;
+    ?'365日間アクセスがなかったため、このデータは削除対象になっていました。今回のアクセスにより365日間延長されました。JSONダウンロードでバックアップすることをお勧めします。'
+    :`データの有効期限まで残り <strong>${daysLeft}日</strong> です。アクセスにより365日間延長されました。`;
   document.getElementById('ttl-modal-msg').innerHTML=msg;
   document.getElementById('ttl-modal').classList.add('on');
 }

@@ -9,9 +9,9 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete records older than 90 days
+      - name: Delete records older than 365 days
         run: |
-          CUTOFF=$(date -u -d '90 days ago' '+%Y-%m-%dT%H:%M:%SZ')
+          CUTOFF=$(date -u -d '365 days ago' '+%Y-%m-%dT%H:%M:%SZ')
           RESULT=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \
             "${SUPABASE_URL}/rest/v1/skill_data?last_accessed=lt.${CUTOFF}" \
             -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
