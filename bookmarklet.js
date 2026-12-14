@@ -1,4 +1,5 @@
 function ddrImportBookmarklet(SIMULATOR_URL) {
+  try {
   var LS_KEY = 'ddr_flare_uuid_' + new URL(SIMULATOR_URL).origin;
   function getLastUuid() { try { return localStorage.getItem(LS_KEY) || ''; } catch (_) { return ''; } }
 
@@ -88,6 +89,9 @@ function ddrImportBookmarklet(SIMULATOR_URL) {
     }
   }
   window.addEventListener('message', onMessage);
+  } catch (error) {
+    alert('取り込みを開始できませんでした: ' + error.message);
+  }
 }
 
 function bookmarkletCode() {

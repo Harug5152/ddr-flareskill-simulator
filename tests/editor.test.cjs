@@ -8,7 +8,7 @@ function app(t,storage={}){
   let html=fs.readFileSync('index.html','utf8').replace(/<script src="([^"]+)"><\/script>/g,(_,src)=>{
     if(src==='config.js')return '<script>const PREVIEW_MODE=true;</script>';
     if(src.startsWith('https:'))return '';
-    return '<script>'+fs.readFileSync(src,'utf8')+'</script>';
+    return '<script>'+fs.readFileSync(src.split('?')[0],'utf8')+'</script>';
   });
   const dom=new JSDOM(html,{url:'https://preview.example/',runScripts:'dangerously',virtualConsole:new VirtualConsole().on('jsdomError',e=>errors.push(e)),beforeParse(w){
     w.alert=message=>{w.lastAlert=message;};w.confirm=()=>true;w.scrollTo=()=>{};
