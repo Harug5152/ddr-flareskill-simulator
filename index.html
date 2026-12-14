@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-3">
+<link rel="stylesheet" href="refresh.css?v=20261215-4">
 </head>
 <body>
 
@@ -1137,7 +1137,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 
       <div id="parent-section" style="display:none">
         <div class="parent-head">
-          <span class="parent-label">バージョン履歴 (<span id="parent-count">0</span>世代)</span>
+          <span class="parent-label">バージョン履歴 (<span id="parent-count">0</span>件)</span>
           <span class="parent-curr" id="parent-curr"></span>
         </div>
         <div class="parent-tree" id="parent-tree"></div>
@@ -1263,9 +1263,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-3"></script>
-<script src="preview.js?v=20261215-3"></script>
-<script src="editor.js?v=20261215-3"></script>
+<script src="bookmarklet.js?v=20261215-4"></script>
+<script src="preview.js?v=20261215-4"></script>
+<script src="editor.js?v=20261215-4"></script>
 <script>
 // ============================================================
 // Constants
@@ -2191,56 +2191,22 @@ function toggleParentAchList(){
 }
 function renderParentSection(){
   const sec=document.getElementById('parent-section');
-  if(!sec) return;
-  if(!parentChain.length){ sec.style.display='none'; return; }
-  sec.style.display='';
-  const currentData={CLASSIC:skillData.CLASSIC,WHITE:skillData.WHITE,GOLD:skillData.GOLD,_recordType:currentRecordType};
-  const currTotal=grandTotal(currentData);
-  document.getElementById('parent-count').textContent=parentChain.length;
-  const immediate=parentChain[0].data||{};
-  let currentDelta='';
-  if(currentRecordType==='actual'&&recordTypeOf(immediate)==='simulation'){
-    // 実績は計画完成値(S)ではなく、SIM作成前の基準(A)との差を表示する。
-    const baseline=parentChain[1]&&parentChain[1].data;
-    if(baseline){
-      const d=currTotal-grandTotal({CLASSIC:baseline.CLASSIC||[],WHITE:baseline.WHITE||[],GOLD:baseline.GOLD||[]});
-      currentDelta=` 実績 ${d>=0?'+':''}${d.toLocaleString()}`;
-    }
-  } else {
-    const d=currTotal-grandTotal({CLASSIC:immediate.CLASSIC||[],WHITE:immediate.WHITE||[],GOLD:immediate.GOLD||[]});
-    const label=currentRecordType==='simulation'?'計画':'前回比';
-    currentDelta=` ${label} ${d>=0?'+':''}${d.toLocaleString()}`;
-  }
-  document.getElementById('parent-curr').textContent='現: '+currTotal.toLocaleString()+currentDelta;
-  // Tree items
-  const treeHtml=parentChain.map((p,i)=>{
-    const pd=p.data||{};
-    const older=parentChain[i+1]&&parentChain[i+1].data;
-    let deltaHtml='';
-    if(older){
-      const pTotal=grandTotal({CLASSIC:pd.CLASSIC||[],WHITE:pd.WHITE||[],GOLD:pd.GOLD||[]});
-      const olderTotal=grandTotal({CLASSIC:older.CLASSIC||[],WHITE:older.WHITE||[],GOLD:older.GOLD||[]});
-      const dTot=pTotal-olderTotal;
-      const deltaLabel=recordTypeOf(pd)==='simulation'?'計画':'前回比';
-      const cls=dTot>0?'pos':dTot<0?'neg':'zer';
-      deltaHtml=`<span class="parent-delta ${cls}" title="この版と直前の版との差分">${deltaLabel} ${dTot>=0?'+':''}${dTot.toLocaleString()}</span>`;
-    }
-    const branch=(i===parentChain.length-1)?'└':'├';
-    const shortUuid=p.uuid.slice(0,8)+'…';
-    const label=pd._title||shortUuid;
-    const comment=pd._comment||'';
-    const excerpt=comment?'"'+comment.slice(0,24)+(comment.length>24?'…':'')+'"':'';
-    return `<div class="parent-tree-item">`+
-      `<span class="tree-branch">${branch}</span>`+
-      `<span class="tree-level">[${i+1}]</span>`+
-      `<a class="parent-link" href="?id=${encodeURIComponent(p.uuid)}" target="_blank" rel="noopener" title="${esc(p.uuid)}">${esc(label)}</a>`+
-      `<span class="parent-comm" title="${esc(comment)}">${esc(excerpt)}</span>`+
-      deltaHtml+
-      `</div>`;
+  if(!sec)return;
+  const versions=visibleVersions();
+  sec.style.display=versions.length?'':'none';
+  document.getElementById('parent-count').textContent=versions.length;
+  document.getElementById('parent-curr').textContent='';
+  document.getElementById('parent-tree').innerHTML=versions.map((version,i)=>{
+    const title=version.data._title||'',label=i===0?'原本':'修正後'+(versions.length>2?' '+i:'');
+    const total=grandTotal(version.data);
+    const previous=i>0?grandTotal(versions[i-1].data):null;
+    const delta=previous===null?'':`<span class="parent-delta ${dCls(total-previous)}">${dStr(total-previous)}</span>`;
+    const name=version.uuid?`<a class="parent-link" href="?id=${encodeURIComponent(version.uuid)}" target="_blank" rel="noopener" title="${esc(title||version.uuid)}">${label}</a>`:`<span class="parent-link">${label}</span>`;
+    return `<div class="parent-tree-item" data-current="${version.current}" data-draft="${version.draft}"><span class="tree-level">${i+1}</span>${name}<span class="parent-version-total">${total.toLocaleString()}</span>${delta}${version.draft?'<span class="parent-version-state">未保存</span>':version.current?'<span class="parent-version-state">表示中</span>':''}</div>`;
   }).join('');
-  document.getElementById('parent-tree').innerHTML=treeHtml;
-  // 計画達成状況: 直近親 [1] のみを対象
+  // Achievement comparison still uses the directly preceding saved plan.
   const closest=parentChain[0];
+  if(!closest){document.getElementById('parent-achievement').innerHTML='';return;}
   const cbase={CLASSIC:closest.data.CLASSIC||[],WHITE:closest.data.WHITE||[],GOLD:closest.data.GOLD||[]};
   const baseline=parentChain[1]&&parentChain[1].data;
   const plans=[];
@@ -2253,7 +2219,7 @@ function renderParentSection(){
   }
   const achEl=document.getElementById('parent-achievement');
   if(plans.length===0){
-    achEl.innerHTML='<div class="parent-ach-empty">直近親 [1] に計画エントリなし</div>';
+    achEl.innerHTML='';
     return;
   }
   const results=plans.map(p=>{

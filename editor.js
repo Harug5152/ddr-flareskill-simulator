@@ -46,6 +46,24 @@ function comparisonContext() {
 function comparisonSnapshot(data) {
   return data?Object.fromEntries(CATS.map(cat=>[cat,data[cat]])):null;
 }
+function scoreVersionKey(data) {
+  return JSON.stringify(CATS.map(cat=>(data[cat]||[]).map(e=>({
+    id:entryKey(e),name:e.name,diff:e.diff,style:e.style||'',level:e.level,rankIdx:e.rankIdx,fs:e.fs,
+  })).sort((a,b)=>a.id.localeCompare(b.id))));
+}
+function visibleVersions() {
+  if(!CATS.some(cat=>skillData[cat].length)&&!simNewEntries.length)return [];
+  const versions=[];
+  const append=version=>{
+    const key=scoreVersionKey(version.data),last=versions[versions.length-1];
+    if(last&&last.key===key){last.current ||= version.current;return;}
+    versions.push({...version,key});
+  };
+  [...parentChain].reverse().forEach(p=>append({...p,current:false,draft:false}));
+  append({uuid:currentUUID,data:{...skillData,_title:simTitle,_comment:simComment},current:!hasSimActive(),draft:false});
+  if(hasSimActive())append({uuid:null,data:{...buildSimData(),_title:simTitle},current:true,draft:true});
+  return versions;
+}
 function legendHtml() {
   const items=showSimColors?[['new','新規'],['mod','変更']]:[];
   if(showSimOut)items.push(['out','圏外・除外']);

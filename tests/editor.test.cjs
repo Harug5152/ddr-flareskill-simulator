@@ -244,3 +244,38 @@ test('export appends a full-width legend beneath the tables and keeps fixed imag
   assert.equal(draws.length,4);assert.equal(draws[3][2],200);
   assert.equal(a.w.document.querySelector('.export-legend'),null);
 });
+
+test('an imported record appears as the original version without any parent',async t=>{
+  const a=app(t);await sample(a);
+  assert.equal(a.el('parent-section').style.display,'');
+  assert.equal(a.el('parent-count').textContent,'1');
+  const rows=a.el('parent-tree').querySelectorAll('.parent-tree-item');
+  assert.equal(rows.length,1);assert.match(rows[0].textContent,/原本/);
+  assert.equal(rows[0].dataset.current,'true');assert.equal(rows[0].dataset.draft,'false');
+  assert.equal(rows[0].querySelector('a').getAttribute('href'),'?id='+a.state().uuid);
+});
+
+test('edited and saved plans show both the original and the currently viewed revision',async t=>{
+  const a=app(t);await sample(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
+  assert.equal(a.el('parent-count').textContent,'2');
+  assert.match(a.el('parent-tree').textContent,/原本.*修正後.*未保存/);
+  a.el('save-modal-title').value='修正';await a.w.saveToSupabase(true);
+  const current=a.state().uuid;await a.w.loadFromSupabase(current);
+  assert.equal(a.el('parent-count').textContent,'2');
+  const rows=a.el('parent-tree').querySelectorAll('.parent-tree-item');
+  assert.match(rows[0].textContent,/原本/);assert.match(rows[1].textContent,/修正後.*\+75.*表示中/);
+  assert.equal(rows[1].dataset.current,'true');assert.equal(rows[1].dataset.draft,'false');
+  assert.equal(rows[1].querySelector('a').getAttribute('href'),'?id='+current);
+});
+
+test('saving imported scores without edits does not add an identical history version',async t=>{
+  const a=app(t);await sample(a);
+  a.el('save-modal-title').value='名前だけ変更';await a.w.saveToSupabase(true);
+  await a.w.loadFromSupabase(a.state().uuid);
+  assert.equal(a.el('parent-count').textContent,'1');
+  assert.match(a.el('parent-tree').textContent,/原本.*表示中/);
+  assert.doesNotMatch(a.el('parent-tree').textContent,/修正後/);
+  a.el('save-modal-title').value='もう一度保存';await a.w.saveToSupabase(true);
+  assert.equal(a.el('parent-count').textContent,'1');
+});
