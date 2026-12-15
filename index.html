@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-11">
+<link rel="stylesheet" href="refresh.css?v=20261215-12">
 </head>
 <body>
 
@@ -1196,7 +1196,8 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
         <li>シミュレーターが開いたら「取り込む」を押してください。</li>
       </ol><p>このページを一度ブックマークしてから、URL欄を編集する方法でも登録できます。</p>
       <div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
-      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲を選んでフレアランクを変更します。新しい曲は「曲を追加」から登録できます。</p></div>
+      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を選んで「適用」を押してください。</p></div>
+      <div class="help-section"><h3>曲を追加</h3><p>「曲を追加」でカテゴリ・曲名・難易度・レベル・ランクを入力し、「＋ 追加」を押してください。スマホでは画面下の「編集」から開けます。</p></div>
       <div class="help-section"><h3>練習候補</h3><p>シミュレーションの合計値を変えずに、今後のスキル候補を時期別に登録しておけます。</p></div>
       <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLが作成されます。「共有」からURLのコピーや画像保存、Xへの投稿ができます。</p></div>
       <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式ページでブックマークレットを再実行し、取り込み画面の「比較元」で保存済みの計画を選んでください。</p></details>
@@ -1275,9 +1276,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-11"></script>
-<script src="preview.js?v=20261215-11"></script>
-<script src="editor.js?v=20261215-11"></script>
+<script src="bookmarklet.js?v=20261215-12"></script>
+<script src="preview.js?v=20261215-12"></script>
+<script src="editor.js?v=20261215-12"></script>
 <script>
 // ============================================================
 // Constants
@@ -1701,7 +1702,11 @@ function renderSimResult(){
   el.innerHTML=`
     <div class="sr-block">
       <div class="sr-delta">
-        <div class="sr-before-after">${grandBase.toLocaleString()} → ${grandNew.toLocaleString()}</div>
+        <div class="sr-before-after">
+          <div class="sr-total"><span class="sr-total-label">変更前</span><strong class="sr-total-value rank-colored" data-skill="${grandBase}" style="${getTargetRankStyle(grandBase).valStyle}">${grandBase.toLocaleString()}</strong><span class="sr-total-rank">${fmtRank(rankBase)}</span></div>
+          <span class="sr-total-arrow" aria-hidden="true">→</span>
+          <div class="sr-total"><span class="sr-total-label">変更後</span><strong class="sr-total-value rank-colored" data-skill="${grandNew}" style="${getTargetRankStyle(grandNew).valStyle}">${grandNew.toLocaleString()}</strong><span class="sr-total-rank">${fmtRank(rankNew)}</span></div>
+        </div>
         <div class="dv ${dCls(gDelta)}">${dStr(gDelta)}</div>
         <div class="dl">TOTAL FLARE SKILL</div>
       </div>
@@ -2087,8 +2092,8 @@ function renderTarget(){
   disp.style.boxShadow=rs.glow||'';
   disp.innerHTML=`
     <div class="td-lbl">目標 FLARE SKILL</div>
-    <div class="td-val" style="${rs.valStyle}">${targetSkill.toLocaleString()}</div>
-    <div class="td-rank" style="${rs.rankStyle}">${fmtRank(tRank)}</div>
+    <div class="td-val rank-colored" data-skill="${targetSkill}" style="${rs.valStyle}">${targetSkill.toLocaleString()}</div>
+    <div class="td-rank rank-colored" data-skill="${targetSkill}" style="${rs.rankStyle}">${fmtRank(tRank)}</div>
     <div class="td-diff" style="color:${diff<=0?'#48d898':'#505068'}">${diff<=0?'✓ 達成':'あと '+diff.toLocaleString()}</div>`;
 }
 
@@ -2578,15 +2583,14 @@ async function renderSkillImage(scale=3){
     // コメントが空なら comment-section ごと非表示
     const clonedCommentSection=rpaneClone.querySelector('#sim-comment-section');
     if(clonedCommentSection&&!simComment.trim()) clonedCommentSection.style.display='none';
-    // target-display: -webkit-background-clip:text はhtml2canvas非対応なのでsolidカラーに差し替え
-    // WORLD虹色: -webkit-background-clip:text はhtml2canvas非対応 → canvas描画でimg差し替え
-    if(targetSkill){
-      const _lv=targetSkill>=94000?4:targetSkill>=93000?3:targetSkill>=92000?2:targetSkill>=91000?1:0;
-      const _glows=[[4,0.35],[9,0.52],[13,0.65],[18,0.78],[24,0.90]];
-      const [_sz,_op]=_glows[_lv];
-      rpaneClone.querySelectorAll('#target-display .td-val,#target-display .td-rank').forEach(el=>{
+    // WORLDの虹色をcanvas画像に置き換え、目標値と変更前後の数値に反映
+    rpaneClone.querySelectorAll('.rank-colored').forEach(el=>{
         if(!(el.style.cssText||'').includes('text-fill-color')) return;
-        const isVal=el.classList.contains('td-val');
+        const value=Number(el.dataset.skill);
+        const _lv=value>=94000?4:value>=93000?3:value>=92000?2:value>=91000?1:0;
+        const _glows=[[4,0.35],[9,0.52],[13,0.65],[18,0.78],[24,0.90]];
+        const [_sz,_op]=_glows[_lv];
+        const isVal=el.classList.contains('td-val')||el.classList.contains('sr-total-value');
         const fontSize=isVal?26:13;
         const text=el.textContent;
         const c=document.createElement('canvas');
@@ -2609,11 +2613,10 @@ async function renderSkillImage(scale=3){
         ctx.fillStyle=g; ctx.textBaseline='top'; ctx.fillText(text,pad+2,pad+2);
         const img=document.createElement('img');
         img.src=c.toDataURL();
-        img.style.cssText=`height:${th+pad*2}px;display:inline-block;vertical-align:middle;margin:${-pad}px 0;`;
+        img.style.cssText=`height:${th+pad*2}px;display:inline-block;vertical-align:middle;margin:${-pad}px ${el.classList.contains('sr-total-value')?-pad:0}px;`;
         el.style.cssText='display:inline-block;';
         el.innerHTML=''; el.appendChild(img);
       });
-    }
     const RPANE_W=360;
     rpaneClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${RPANE_W}px;background:#07070d;padding:12px;overflow:visible;`;
     imageClones.push(rpaneClone);document.body.appendChild(rpaneClone);

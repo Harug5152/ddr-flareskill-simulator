@@ -90,7 +90,13 @@ table.st tr:focus-visible { outline-offset:-2px; }
 .legend-unmet { background:var(--tp-text-3); }
 .legend-actual { background:var(--tp-accent); }
 #mobile-actions, #mobile-total { display:none; }
-.sr-before-after { font-size:13px; color:var(--tp-text-2); margin-bottom:4px; font-variant-numeric:tabular-nums; }
+.sr-before-after { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; margin-bottom:12px; font-variant-numeric:tabular-nums; }
+.sr-total { display:flex; flex-direction:column; align-items:center; min-width:0; gap:4px; }
+.sr-total-label { color:var(--tp-text-2); font-size:11px; }
+.sr-total-value { display:inline-block; font-size:26px; font-weight:700; line-height:1.3; white-space:nowrap; }
+.sr-total-rank { color:var(--tp-text-2); font-size:10px; white-space:nowrap; }
+.sr-total-arrow { color:var(--tp-text-2); font-size:18px; }
+.sr-delta .dv { font-size:22px; }
 .parent-version-total { margin-left:auto; font-variant-numeric:tabular-nums; }
 .parent-version-state { color:var(--tp-text-3); font-size:10px; }
 .parent-tree-item[data-current="true"] { color:var(--tp-text-1); }

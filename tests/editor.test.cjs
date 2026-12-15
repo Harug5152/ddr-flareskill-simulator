@@ -568,3 +568,42 @@ test('returning to an empty editor keeps saved records available below the initi
   await a.w.loadFromSupabase(original);
   assert.equal(a.w.document.body.classList.contains('is-empty'),false);
 });
+
+test('before and after totals retain their own rank colors and WORLD survives image export without a target',async t=>{
+  const a=app(t);await sample(a);
+  for(const thresholds of [[60000,63750,67500,71250],[75000,78750,82500,86250]]){
+    assert.equal(new Set(thresholds.map(value=>a.w.getTargetRankStyle(value).valStyle)).size,4);
+  }
+  const glowSizes=[90000,91000,92000,93000].map(value=>Number(a.w.getTargetRankStyle(value).valStyle.match(/drop-shadow\(0 0 (\d+)px/)[1]));
+  assert.ok(glowSizes.every((size,index)=>index===0||size>glowSizes[index-1]));
+  const before=a.state().skillData,after=structuredClone(before);
+  for(const cat of ['CLASSIC','WHITE','GOLD']){
+    before[cat].forEach(e=>e.fs=750);
+    after[cat].forEach(e=>e.fs=1000);
+  }
+  a.w.restoreBackup({version:2,skillData:after,comparisonBase:before});
+  let values=a.el('sim-result').querySelectorAll('.sr-total-value');
+  assert.equal(values[0].textContent,'67,500');assert.equal(values[1].textContent,'90,000');
+  assert.match(values[0].getAttribute('style'),/hsl\(230/);
+  assert.match(values[1].getAttribute('style'),/linear-gradient/);
+  assert.match(a.el('sim-result').textContent,/海王星\/NEPTUNE.*世界\/WORLD/s);
+  before.CLASSIC.forEach(e=>e.fs=1000);
+  a.w.restoreBackup({version:2,skillData:after,comparisonBase:before});
+  values=a.el('sim-result').querySelectorAll('.sr-total-value');
+  assert.equal(values[0].textContent,'75,000');assert.match(values[0].getAttribute('style'),/hsl\(28/);
+  const rainbowText=[];
+  const context={clearRect(){},fillRect(){},getImageData(){return {data:[0,0,0,255]};},drawImage(){},measureText(text){return {width:text.length*15};},createLinearGradient(){return {addColorStop(){}};},fillText(text){rainbowText.push(text);}};
+  a.w.HTMLCanvasElement.prototype.getContext=()=>context;
+  a.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
+  a.w.html2canvas=async element=>{
+    if(element.id==='rpane-body'){
+      assert.equal(element.querySelectorAll('.sr-total-value img').length,1);
+      assert.equal(element.querySelector('.sr-total-value').textContent,'75,000');
+    }
+    return {width:parseInt(element.style.width),height:100};
+  };
+  a.w.renderSkillImage=a.renderImage;
+  await a.w.getSkillImage(1);
+  assert.deepEqual(rainbowText,['90,000']);
+  assert.equal(a.el('sim-result').querySelectorAll('.sr-total-value img').length,0);
+});
