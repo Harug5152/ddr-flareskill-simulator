@@ -283,7 +283,7 @@ test('saved plans retain totals, distributions and row colors after reload witho
   const rows=[...a.w.document.querySelectorAll('#tbl-classic tbody tr')];
   assert.ok(rows.find(r=>r.dataset.entryId==="I'm so Happy::EXPERT").classList.contains('sim-mod'));
   assert.ok(rows.find(r=>r.dataset.entryId===newId).classList.contains('sim-in'));
-  const headers=[...a.el('sim-result').querySelector('table.stats-tbl').querySelectorAll('th')].map(e=>e.textContent);
+  const headers=[...a.el('sim-stats').querySelector('table.stats-tbl').querySelectorAll('th')].map(e=>e.textContent);
   assert.deepEqual(headers,['項目','前','後','差']);
 });
 

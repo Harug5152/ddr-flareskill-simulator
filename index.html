@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-17">
+<link rel="stylesheet" href="refresh.css?v=20261215-18">
 </head>
 <body>
 
@@ -1014,6 +1014,8 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
         <div class="target-presets" id="target-presets"></div>
       </div>
 
+      <div id="target-display"></div>
+      <div id="sim-result"></div>
       <div id="sim-color-toggle-row">
         <label><input type="checkbox" id="chk-sim-colors" checked onchange="toggleSimColors(this.checked)">変更箇所を色分け</label>
         <label><input type="checkbox" id="chk-simout" onchange="toggleSimOut(this.checked)">除外曲を非表示</label>
@@ -1108,7 +1110,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
             <option value="GOLD">GOLD</option>
           </select>
         </div>
-        <div class="fg"><div class="song-field-heading"><label for="u-song">曲名</label><button type="button" class="song-delete" id="btn-delete-entry" onclick="deleteSelectedEntry()" aria-label="選択した曲を削除">削除</button></div><select id="u-song" onchange="syncUpdateNote()"></select></div>
+        <div class="fg"><label for="u-song">曲名</label><div class="song-field-controls"><select id="u-song" onchange="syncUpdateNote()"></select><button type="button" class="song-delete" id="btn-delete-entry" onclick="deleteSelectedEntry()" aria-label="選択した曲を削除">削除</button></div></div>
         <div class="fg"><label for="u-rank">目標ランク</label><select id="u-rank" onchange="addUpdateEntry()"><option value="" disabled>ランクを選択</option></select></div>
         <details id="note-section" style="display:none">
           <summary>曲メモ</summary>
@@ -1132,10 +1134,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
         <div class="comment-count" id="comment-count">0/140</div>
       </div>
 
-      <div id="target-display"></div>
 
-      <div id="sim-result"></div>
 
+      <div id="sim-stats"></div>
       <div id="sim-changes"></div>
 
       <div id="new-entries-list" class="sim-pending-list"></div>
@@ -1267,9 +1268,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-17"></script>
-<script src="preview.js?v=20261215-17"></script>
-<script src="editor.js?v=20261215-17"></script>
+<script src="bookmarklet.js?v=20261215-18"></script>
+<script src="preview.js?v=20261215-18"></script>
+<script src="editor.js?v=20261215-18"></script>
 <script>
 // ============================================================
 // Constants
@@ -1690,7 +1691,8 @@ function renderSimResult(){
       <div class="sr-cats">${catsHtml}</div>
     </div>
     ${progHtml}
-    ${buildStatsHtml()}`;
+    `;
+  document.getElementById("sim-stats").innerHTML=buildStatsHtml();
 
   // CHANGESは別divに分離
   const cel=document.getElementById('sim-changes');

@@ -183,3 +183,7 @@ table.st tr:focus-visible { outline-offset:-2px; }
   .actual-mapping-row select { font-size:16px; }
   .modal-actions button { min-height:40px; }
 }
+
+.song-field-controls { display:flex; align-items:stretch; gap:8px; }
+.song-field-controls select { flex:1; min-width:0; }
+.song-field-controls .song-delete { flex-shrink:0; min-width:60px; min-height:40px; font-size:13px; border:1px solid var(--tp-negative); background:var(--tp-bg-1); }
