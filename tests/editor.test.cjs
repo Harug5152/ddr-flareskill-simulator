@@ -767,3 +767,18 @@ test('before and after totals retain their own rank colors and WORLD survives im
   assert.deepEqual(rainbowText,['90,000']);
   assert.equal(a.el('sim-result').querySelectorAll('.sr-total-value img').length,0);
 });
+
+test('target presets combine descending milestones and rank boundaries while progress stays with the target',async t=>{
+  const a=app(t);await sample(a);
+  const options=[...a.el('target-presets').options].filter(o=>o.value);
+  const values=options.map(o=>Number(o.value));
+  assert.ok(values.every((v,i)=>i===0||v<values[i-1]));
+  assert.ok(values.includes(86250));assert.ok(values.includes(87000));
+  assert.match(options.find(o=>o.value==='86250').textContent,/SUN\+\+\+.*86,250/);
+  a.w.setTarget(91000);
+  assert.equal(a.el('target-display').querySelectorAll('.prog-wrap').length,1);
+  assert.equal(a.el('sim-result').querySelectorAll('.prog-wrap').length,0);
+  a.w.render();assert.equal(a.el('target-display').querySelectorAll('.prog-wrap').length,1);
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
+  assert.equal(a.w.document.activeElement,a.el('u-rank'));
+});

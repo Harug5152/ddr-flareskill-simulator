@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-18">
+<link rel="stylesheet" href="refresh.css?v=20261215-19">
 </head>
 <body>
 
@@ -1011,7 +1011,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           <input type="number" id="target-val" placeholder="---" min="0" max="94000" oninput="onTargetInput()">
           <button id="btn-target-clear" onclick="clearTarget()">✕</button>
         </div>
-        <div class="target-presets" id="target-presets"></div>
+        <select id="target-presets" aria-label="目標プリセット" onchange="if(this.value)setTarget(Number(this.value))"></select>
       </div>
 
       <div id="target-display"></div>
@@ -1268,9 +1268,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-18"></script>
-<script src="preview.js?v=20261215-18"></script>
-<script src="editor.js?v=20261215-18"></script>
+<script src="bookmarklet.js?v=20261215-19"></script>
+<script src="preview.js?v=20261215-19"></script>
+<script src="editor.js?v=20261215-19"></script>
 <script>
 // ============================================================
 // Constants
@@ -1690,9 +1690,11 @@ function renderSimResult(){
       ${rankUp?`<div class="sr-rank">🎉 ${fmtRank(rankBase)} → ${fmtRank(rankNew)}</div>`:''}
       <div class="sr-cats">${catsHtml}</div>
     </div>
-    ${progHtml}
+    ${targetSkill?'':progHtml}
     `;
   document.getElementById("sim-stats").innerHTML=buildStatsHtml();
+
+  if(targetSkill)document.getElementById('target-display').insertAdjacentHTML('beforeend',progHtml);
 
   // CHANGESは別divに分離
   const cel=document.getElementById('sim-changes');
@@ -1856,7 +1858,8 @@ function editNewEntry(id){
   refreshUpdateSongs(e.id);
   document.getElementById('u-song').value=e.id;
   syncUpdateNote();
-  document.getElementById('rpane-body').scrollTop=0;
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 function removeNewEntry(id){
   simNewEntries=simNewEntries.filter(e=>e.id!==id);
@@ -1970,7 +1973,8 @@ function editUpdateEntry(id){
   refreshUpdateSongs(u.entryId);
   document.getElementById('u-song').value=u.entryId;
   syncUpdateNote();
-  document.getElementById('rpane-body').scrollTop=0;
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 function removeUpdateEntry(id){
   simUpdateEntries=simUpdateEntries.filter(u=>u.id!==id);
@@ -2016,19 +2020,14 @@ function renderDeleteList(){
 // ============================================================
 // Target skill
 // ============================================================
-const TARGET_PRESET_ROWS=[
-  [{label:'NEP',val:60000},{label:'NEP+',val:63750},{label:'NEP++',val:67500},{label:'NEP+++',val:71250}],
-  [{label:'SUN',val:75000},{label:'SUN+',val:78750},{label:'SUN++',val:82500},{label:'SUN+++',val:86250}],
-  [{label:'WORLD',val:90000},{label:'91000',val:91000},{label:'92000',val:92000},{label:'93000',val:93000}],
-];
 function initTargetPresets(){
-  const el=document.getElementById('target-presets');
-  if(!el)return;
-  el.innerHTML=TARGET_PRESET_ROWS.map(row=>
-    `<div class="target-presets-row">${row.map(p=>
-      `<button class="target-preset" id="tp-${p.val}" onclick="setTarget(${p.val})">${p.label}</button>`
-    ).join('')}</div>`
-  ).join('');
+  const boundaries=new Map(RANK_THRESHOLDS.map(rank=>[rank.min,rank]));
+  const values=new Set([...boundaries.keys(),...Array.from({length:94},(_,i)=>(i+1)*1000)]);
+  document.getElementById('target-presets').innerHTML='<option value="">プリセットから選択</option>'+[...values].sort((a,b)=>b-a).map(value=>{
+    const rank=boundaries.get(value);
+    const label=rank?rank.name.split('/').pop()+rank.sub+' ('+value.toLocaleString()+')':value.toLocaleString();
+    return '<option value="'+value+'">'+label+'</option>';
+  }).join('');
 }
 function setTarget(val){
   if(targetSkill!==val)markDirty();
@@ -2084,10 +2083,7 @@ function getTargetRankStyle(val){
   return {valStyle:`color:${col}`,headerValStyle:`color:${col}`,rankStyle:`color:${col}`,glow:''};
 }
 function renderTarget(){
-  TARGET_PRESET_ROWS.flat().forEach(p=>{
-    const el=document.getElementById(`tp-${p.val}`);
-    if(el)el.classList.toggle('active',targetSkill===p.val);
-  });
+  document.getElementById('target-presets').value=targetSkill??'';
   const disp=document.getElementById('target-display');
   if(!disp)return;
   if(!targetSkill){ disp.style.display='none'; disp.style.boxShadow=''; return; }
@@ -2161,7 +2157,8 @@ function selectRowForUpdate(cat, entryId){
   refreshUpdateSongs(entryId);
   document.getElementById('u-song').value=entryId;
   syncUpdateNote();
-  document.getElementById('rpane-body').scrollTop=0;
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 
 function resetSim(){resetToCheckpoint();}

@@ -187,3 +187,6 @@ table.st tr:focus-visible { outline-offset:-2px; }
 .song-field-controls { display:flex; align-items:stretch; gap:8px; }
 .song-field-controls select { flex:1; min-width:0; }
 .song-field-controls .song-delete { flex-shrink:0; min-width:60px; min-height:40px; font-size:13px; border:1px solid var(--tp-negative); background:var(--tp-bg-1); }
+
+#target-presets { width:100%; padding:8px; margin-bottom:8px; background:var(--tp-bg-1); color:var(--tp-text-1); border:1px solid var(--tp-border-1); border-radius:6px; }
+#target-display .prog-wrap { margin-top:10px; text-align:left; }
