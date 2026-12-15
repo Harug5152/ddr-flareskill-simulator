@@ -116,6 +116,11 @@ table.st tr:focus-visible { outline-offset:-2px; }
 .help-section li { margin-bottom:5px; }
 #note-section summary,#cand-note-section summary { color:var(--tp-text-2); font-size:11px; cursor:pointer; padding:5px 0; }
 #note-section[open] summary,#cand-note-section[open] summary { margin-bottom:5px; }
+.song-field-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+.song-field-heading label { margin:0; }
+.song-delete { min-width:44px; min-height:30px; padding:4px 8px; border:0; background:transparent; color:var(--tp-negative); font-size:11px; cursor:pointer; }
+.song-delete:hover { background:color-mix(in srgb,var(--tp-negative) 10%,transparent); }
+#editor-actions-slot { display:none; }
 .bml-copy-box { max-height:80px; }
 @media (min-width:769px) and (max-width:1250px) {
   body { zoom:1; }
@@ -160,6 +165,16 @@ table.st tr:focus-visible { outline-offset:-2px; }
   #mobile-total-before,.total-arrow { color:var(--tp-text-2); }
   #mobile-total-after { color:var(--tp-positive); }
   #rpane-body { padding-bottom:calc(110px + env(safe-area-inset-bottom,0px)); }
+  #right { top:var(--editor-viewport-top,0px); height:var(--editor-viewport-height,100dvh); }
+  #right.mob-open #rpane-body { min-height:0; padding-bottom:16px; }
+  #right.mob-open #editor-actions-slot { display:block; flex-shrink:0; }
+  #right #mobile-actions { position:static; width:100%; padding:10px 12px max(10px,env(safe-area-inset-bottom,0px)); border-top:1px solid var(--tp-border-1); background:var(--tp-bg-1); }
+  #right #mobile-actions > * { box-shadow:none; }
+  #mob-stats { padding:8px 0 12px; }
+  .mob-style-row { margin:0; justify-content:flex-start; gap:10px; }
+  #mob-style-badge,#mob-style-toggle { flex-shrink:0; }
+  #mob-uuid-display { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; margin:0; font-size:11px; letter-spacing:0; }
+  .mob-close-actions { display:flex; align-items:center; gap:12px; }
   #mob-footer { height:calc(100px + env(safe-area-inset-bottom,0px)); }
   .score-legend { padding:10px 12px; gap:7px 12px; }
   table.st th { top:calc(var(--mob-header-h) + 42px); }

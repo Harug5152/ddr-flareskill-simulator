@@ -314,17 +314,40 @@ test('legacy saved plans use their parent history when no comparison snapshot ex
   assert.equal(a.el('mobile-total-delta').textContent,'+75');
 });
 
-test('mobile TOTAL remains available with the editor open and moves above the keyboard',async t=>{
+test('mobile controls dock outside the scrolling editor and stay above the keyboard',async t=>{
   const a=app(t);a.w.innerWidth=375;
   assert.equal(a.el('mobile-total').hidden,true);await sample(a);
   a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
   assert.ok(a.el('right').classList.contains('mob-open'));
+  assert.equal(a.el('mobile-actions').parentElement,a.el('editor-actions-slot'));
+  assert.equal(a.el('rpane-body').contains(a.el('mobile-actions')),false);
   assert.equal(a.el('mobile-total').hidden,false);
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
   assert.equal(a.el('mobile-total-delta').textContent,'+75');
   a.w.innerHeight=800;Object.defineProperty(a.w,'visualViewport',{value:{height:550},configurable:true});
-  a.w.adjustBottomUI();assert.equal(a.el('mobile-actions').style.bottom,'274px');
+  a.w.adjustBottomUI();assert.equal(a.el('mobile-actions').style.bottom,'');
+  assert.equal(a.w.document.documentElement.style.getPropertyValue('--editor-viewport-height'),'550px');
   assert.equal(a.el('bulk-toolbar').style.bottom,'274px');
+  a.w.closeMobRpane();
+  assert.equal(a.el('mobile-actions').parentElement,a.el('mobile-actions-home'));
+  assert.equal(a.el('mobile-actions').style.bottom,'274px');
+  assert.equal(a.el('mob-fab').textContent,'編集');
+  a.w.openMobRpane();a.w.innerWidth=1024;a.w.adjustBottomUI();
+  assert.equal(a.el('mobile-actions').parentElement,a.el('mobile-actions-home'));
+  assert.equal(a.el('right').classList.contains('mob-open'),false);
+  assert.equal(a.w.document.body.style.overflow,'');
+});
+
+test('the mobile editor header keeps style and plan name together and song deletion belongs to its song field',async t=>{
+  const a=app(t);await sample(a);
+  assert.equal(a.el('mob-style-badge').parentElement,a.el('mob-uuid-display').parentElement);
+  assert.equal(a.el('mob-style-badge').textContent,'SP');
+  assert.equal(a.el('mob-uuid-display').textContent,a.state().title);
+  assert.equal(a.el('mob-stats').querySelectorAll('.mob-stat-row,.mob-next-row').length,0);
+  assert.equal(a.el('btn-delete-entry').closest('.fg').querySelector('select'),a.el('u-song'));
+  const removed=a.el('u-song').value;a.el('btn-delete-entry').click();
+  assert.equal(a.state().simDeleteEntries[0].entryId,removed);
+  assert.equal(a.el('btn-delete-entry').disabled,false);
 });
 
 test('comparison survives backup restore and resetting subsequent edits',async t=>{

@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-16">
+<link rel="stylesheet" href="refresh.css?v=20261215-17">
 </head>
 <body>
 
@@ -989,38 +989,20 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 
   <div id="right">
     <div id="mob-rpane-close">
-      <span class="mob-close-title">SIMULATOR</span>
-      <button class="mob-close-btn" onclick="closeMobRpane()">✕</button>
+      <span class="mob-close-title">編集</span>
+      <div class="mob-close-actions"><button id="mob-btn-reset" onclick="resetSim()">変更を戻す</button><button class="mob-close-btn" onclick="closeMobRpane()" aria-label="編集パネルを閉じる">✕</button></div>
     </div>
     <div id="rpane-body">
 
       <div id="mob-stats">
-        <div class="mob-stat-row">
-          <div class="mob-stat-block" id="mob-hd-total">
-            <div class="val" id="mob-hd-total-val">--</div>
-            <div class="lbl">TOTAL FLARE SKILL</div>
-          </div>
-          <div class="mob-stat-block" id="mob-hd-rank">
-            <div class="val" id="mob-hd-rank-val">--</div>
-            <div class="lbl">RANK</div>
-          </div>
-        </div>
-        <div class="mob-next-row">
-          <span id="mob-hd-next-val">--</span>
-          <span id="mob-hd-next-lbl" style="color:#303048;margin-left:4px;">NEXT RANK</span>
-        </div>
         <div class="mob-style-row">
           <div id="mob-style-badge"></div>
           <div id="mob-style-toggle" style="display:none">
             <button class="btn-style active" id="mob-btn-style-sp" onclick="setSessionStyle('SP')">SP</button>
             <button class="btn-style" id="mob-btn-style-dp" onclick="setSessionStyle('DP')">DP</button>
           </div>
+          <div id="mob-uuid-display"></div>
         </div>
-        <div class="mob-sim-controls">
-          <div id="mob-sim-badge">試算中</div>
-          <button id="mob-btn-reset" onclick="resetSim()">変更を戻す</button>
-        </div>
-        <div id="mob-uuid-display"></div>
       </div>
 
       <div id="target-section">
@@ -1126,16 +1108,13 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
             <option value="GOLD">GOLD</option>
           </select>
         </div>
-        <div class="fg"><label for="u-song">曲名</label><select id="u-song" onchange="syncUpdateNote()"></select></div>
+        <div class="fg"><div class="song-field-heading"><label for="u-song">曲名</label><button type="button" class="song-delete" id="btn-delete-entry" onclick="deleteSelectedEntry()" aria-label="選択した曲を削除">削除</button></div><select id="u-song" onchange="syncUpdateNote()"></select></div>
         <div class="fg"><label for="u-rank">目標ランク</label><select id="u-rank" onchange="addUpdateEntry()"><option value="" disabled>ランクを選択</option></select></div>
         <details id="note-section" style="display:none">
           <summary>曲メモ</summary>
           <textarea id="note-area" maxlength="140" placeholder="この曲へのメモ（140字以内）" oninput="onNoteInput(this)"></textarea>
           <div class="comment-count" id="note-count">0/140</div>
         </details>
-        <div style="display:flex;gap:6px">
-          <button class="btn-del" id="btn-delete-entry" onclick="deleteSelectedEntry()">削除</button>
-        </div>
       </div>
 
       <div id="parent-section" style="display:none">
@@ -1165,10 +1144,12 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       <div id="candidate-list" class="sim-pending-list"></div>
 
     </div>
+    <div id="editor-actions-slot"></div>
   </div>
 </div>
 
 <div id="score-legend" class="score-legend" aria-label="色の凡例" hidden></div>
+<div id="mobile-actions-home">
 <div id="mobile-actions">
   <div id="mobile-total" role="status" aria-live="polite" aria-label="合計フレアスキル" hidden>
     <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
@@ -1176,6 +1157,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
   <button id="mob-save" type="button" onclick="saveOrShare()" aria-label="計画を保存" hidden disabled>保存</button>
   <button id="mob-fab" type="button" onclick="toggleMobRpane()" aria-label="編集パネルを開く" aria-controls="right" aria-expanded="false">編集</button>
+</div>
 </div>
 <div id="bulk-toolbar" role="region" aria-label="一括編集" hidden>
   <div class="bulk-selection-state"><strong>一括選択中</strong><span id="bulk-count" role="status" aria-live="polite">0曲</span></div>
@@ -1285,9 +1267,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-16"></script>
-<script src="preview.js?v=20261215-16"></script>
-<script src="editor.js?v=20261215-16"></script>
+<script src="bookmarklet.js?v=20261215-17"></script>
+<script src="preview.js?v=20261215-17"></script>
+<script src="editor.js?v=20261215-17"></script>
 <script>
 // ============================================================
 // Constants
@@ -1598,21 +1580,7 @@ function renderHeader(){
   } else if(next){ nv.textContent=(next.min-total).toLocaleString(); nl.textContent=`→ ${fmtRank(next)}`; }
   else { nv.textContent='★'; nl.textContent='MAX RANK'; }
   document.getElementById('sim-badge').classList.toggle('on',hasSimActive());
-  // Mobile stats sync
-  const mTotal=document.getElementById('mob-hd-total-val');
-  const mRank =document.getElementById('mob-hd-rank-val');
-  const mNext =document.getElementById('mob-hd-next-val');
-  const mNextL=document.getElementById('mob-hd-next-lbl');
-  if(mTotal) mTotal.textContent=total.toLocaleString();
-  if(mRank)  mRank.textContent=fmtRank(rank);
-  if(mNext&&mNextL){
-    if(targetSkill){ const d=targetSkill-total; if(d<=0){mNext.textContent='✓';mNextL.textContent='目標達成！';}else{mNext.textContent=d.toLocaleString();mNextL.textContent='→ 目標';} }
-    else if(next){ mNext.textContent=(next.min-total).toLocaleString(); mNextL.textContent=`→ ${fmtRank(next)}`; }
-    else { mNext.textContent='★'; mNextL.textContent='MAX RANK'; }
-  }
-  const mBadge=document.getElementById('mob-sim-badge');
   const mReset=document.getElementById('mob-btn-reset');
-  if(mBadge) mBadge.classList.toggle('on',hasSimActive());
   if(mReset) mReset.classList.toggle('on',hasSimActive());
 }
 
@@ -2303,36 +2271,56 @@ const candOpen = { classic: false, white: false, gold: false };
 function toggleMobRpane() {
   document.getElementById('right').classList.contains('mob-open') ? closeMobRpane() : openMobRpane();
 }
+function syncEditorActions(){
+  const right=document.getElementById('right');
+  if(window.innerWidth>768)right.classList.remove('mob-open');
+  const open=window.innerWidth<=768&&right.classList.contains('mob-open');
+  const destination=document.getElementById(open?'editor-actions-slot':'mobile-actions-home');
+  const actions=document.getElementById('mobile-actions');
+  if(actions.parentElement!==destination)destination.appendChild(actions);
+  document.body.classList.toggle('is-editor-open',open);
+  document.getElementById('mob-overlay').classList.toggle('on',open);
+  const button=document.getElementById('mob-fab');
+  button.classList.toggle('active',open);
+  button.setAttribute('aria-expanded',String(open));
+  button.setAttribute('aria-label',open?'編集パネルを閉じる':'編集パネルを開く');
+  button.textContent=open?'閉じる':'編集';
+  document.body.style.overflow=open?'hidden':'';
+}
 function openMobRpane() {
   if(window.innerWidth>768)return;
   document.getElementById('right').classList.add('mob-open');
-  document.getElementById('mob-overlay').classList.add('on');
-  document.getElementById('mob-fab').classList.add('active');
-  document.getElementById('mob-fab').setAttribute('aria-expanded','true');
-  document.body.style.overflow = 'hidden';
+  adjustBottomUI();
 }
 function closeMobRpane() {
   document.getElementById('right').classList.remove('mob-open');
-  document.getElementById('mob-overlay').classList.remove('on');
-  document.getElementById('mob-fab').classList.remove('active');
-  document.getElementById('mob-fab').setAttribute('aria-expanded','false');
-  document.body.style.overflow = '';
+  adjustBottomUI();
 }
 // Adjust FAB/footer bottom for browser UI (Chrome tab bar, etc.)
 function adjustBottomUI(){
-  if(window.innerWidth>768) return;
+  syncEditorActions();
+  if(window.innerWidth>768){
+    document.documentElement.style.removeProperty('--editor-viewport-height');
+    document.documentElement.style.removeProperty('--editor-viewport-top');
+    return;
+  }
   const vvh=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  document.documentElement.style.setProperty('--editor-viewport-height',vvh+'px');
+  document.documentElement.style.setProperty('--editor-viewport-top',(window.visualViewport?.offsetTop||0)+'px');
   const wh=window.innerHeight;
   const extra=Math.max(0,wh-vvh); // height consumed by browser bottom UI
   const base=24+extra;
   const controls=document.getElementById('mobile-actions');
-  if(controls)controls.style.bottom=base+'px';
+  if(controls)controls.style.bottom=document.getElementById('right').classList.contains('mob-open')?'':base+'px';
   document.getElementById('bulk-toolbar').style.bottom=base+'px';
   const footer=document.getElementById('mob-footer');
   if(footer) footer.style.height=(100+extra)+'px';
 
 }
-if(window.visualViewport) window.visualViewport.addEventListener('resize',adjustBottomUI);
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',adjustBottomUI);
+  window.visualViewport.addEventListener('scroll',adjustBottomUI);
+}
 window.addEventListener('resize',adjustBottomUI);
 
 function toggleCat(cat) {
@@ -3048,7 +3036,7 @@ function copyBookmarklet(btn){
 
 function setUUIDDisplay(label){
   const mel=document.getElementById('mob-uuid-display');
-  if(mel){ mel.textContent=label||''; mel.style.display=label?'block':'none'; }
+  if(mel){ mel.textContent=label||''; mel.title=label||''; mel.style.display=label?'block':'none'; }
 }
 // ヘッダー/モバイルのUUID表示・ページタイトルを更新（シミュレーション名が設定されていればそちらを優先表示）
 function updateIdentityDisplay(uuid){
