@@ -1,2 +1,2 @@
 FROM nginx:alpine
-COPY index.html bookmarklet.js config.example.js /usr/share/nginx/html/
+COPY index.html bookmarklet.js config.example.js preview.js editor.js refresh.css favicon.png /usr/share/nginx/html/

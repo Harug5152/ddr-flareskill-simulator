@@ -310,12 +310,12 @@ table.stats-tbl td.sv-dlt.pos { color: #48d898; }
 table.stats-tbl td.sv-dlt.neg { color: #d84848; }
 
 /* ── Modals ── */
-#uuid-modal, #ttl-modal, #help-modal, #save-parent-modal, #actual-import-modal {
+#uuid-modal, #ttl-modal, #help-modal, #actual-import-modal, #saved-plans-modal {
   display: none; position: fixed; inset: 0;
   background: rgba(0,0,0,0.75); z-index: 100;
   align-items: center; justify-content: center;
 }
-#uuid-modal.on, #ttl-modal.on, #help-modal.on, #save-parent-modal.on, #actual-import-modal.on { display: flex; }
+#uuid-modal.on, #ttl-modal.on, #help-modal.on, #actual-import-modal.on, #saved-plans-modal.on { display: flex; }
 .modal-box.help-modal-box { width: min(920px, 62vw); max-height: 82vh; display:flex; flex-direction:column; text-align:left; }
 .help-content { overflow-y: auto; flex: 1; padding-right: 6px; margin-bottom: 16px; text-align: left; }
 .help-content::-webkit-scrollbar { width: 4px; }
@@ -887,6 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
+<link rel="stylesheet" href="refresh.css?v=20261215-20">
 </head>
 <body>
 
@@ -914,28 +915,31 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
     </div>
   </div>
   <div id="hd-uuid" style="display:none;flex-shrink:0;"><span id="hd-uuid-val" style="font-size:10px;font-family:monospace;letter-spacing:0.5px;color:#5858a0;white-space:nowrap;"></span></div>
-  <div id="sim-badge">SIM ACTIVE</div>
+  <div id="sim-badge">試算中</div>
 </div>
 
+<div id="preview-banner" hidden>テスト版 · ブラウザ内に保存<button onclick="trySample()">サンプルで試す</button></div>
 <div id="import-bar">
   <span id="import-status"></span>
   <div style="flex:1"></div>
-  <button class="btn-sm" id="btn-import-sep" onclick="triggerJSONImport()">JSON読込</button>
-  <input type="file" id="json-file-input" accept=".json" style="display:none" onchange="importJSONFile(this)">
-  <button class="btn-sm btn-green" id="btn-save" onclick="saveToSupabase()">シミュレーション保存</button>
+  <button class="btn-sm btn-green" id="btn-save" onclick="saveOrShare()">保存</button>
+  <button class="btn-sm" id="btn-saved-plans" onclick="openSavedPlans()" hidden>保存済み</button>
+  <details class="more-menu"><summary>バックアップ</summary><div class="more-items">
+    <button class="btn-sm" onclick="triggerJSONImport()">読み込む</button>
+    <button class="btn-sm" onclick="downloadJSON()">ダウンロード</button>
+  </div></details>
+  <input type="file" id="json-file-input" accept=".json,application/json" hidden onchange="importJSONFile(this)">
 </div>
-
-<div id="empty-banner">
-  <div class="empty-title">⚠ データがありません</div>
-  <div class="empty-desc">
-    <strong>ログイン状態でフレアスキル対象楽曲ページにアクセスし、ブックマークレットを実行してください。</strong><br>
-    または JSONとしてDL で保存したファイルを <strong>JSON読込</strong> してください。<br>
-    右パネルの<strong>新規追加</strong>からスコアを入力してシミュレーションを開始することもできます。
+<div id="workflow-bar" hidden><span id="record-state"></span></div>
+<section id="empty-banner" aria-labelledby="welcome-title">
+  <div class="welcome-card">
+    <h2 id="welcome-title">フレアスキルの変動をシミュレーション</h2>
+    <p class="welcome-intro">使い方を確認し、DDR公式ページからフレアスキル対象曲を取り込んでください。</p>
+    <p class="welcome-description">取り込んだ曲のフレアランクを編集すると、合計フレアスキル値の変動を確認できます。</p>
+    <div class="empty-actions"><button class="welcome-start" onclick="openHelp()">使い方・取り込み手順</button></div>
   </div>
-</div>
-<div id="import-hint">
-  スコアデータなし — <strong>ブックマークレット</strong>を実行または <strong>JSON読込</strong> でインポートできます
-</div>
+  <div id="recent-section" hidden><h3>最近開いたデータ</h3><div id="recent-list"></div></div>
+</section>
 
 <div id="main">
   <div id="center">
@@ -985,64 +989,48 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 
   <div id="right">
     <div id="mob-rpane-close">
-      <span class="mob-close-title">SIMULATOR</span>
-      <button class="mob-close-btn" onclick="closeMobRpane()">✕</button>
+      <span class="mob-close-title">編集</span>
+      <div class="mob-close-actions"><button id="mob-btn-reset" onclick="resetSim()">変更を戻す</button><button class="mob-close-btn" onclick="closeMobRpane()" aria-label="編集パネルを閉じる">✕</button></div>
     </div>
     <div id="rpane-body">
 
       <div id="mob-stats">
-        <div class="mob-stat-row">
-          <div class="mob-stat-block" id="mob-hd-total">
-            <div class="val" id="mob-hd-total-val">--</div>
-            <div class="lbl">TOTAL FLARE SKILL</div>
-          </div>
-          <div class="mob-stat-block" id="mob-hd-rank">
-            <div class="val" id="mob-hd-rank-val">--</div>
-            <div class="lbl">RANK</div>
-          </div>
-        </div>
-        <div class="mob-next-row">
-          <span id="mob-hd-next-val">--</span>
-          <span id="mob-hd-next-lbl" style="color:#303048;margin-left:4px;">NEXT RANK</span>
-        </div>
         <div class="mob-style-row">
           <div id="mob-style-badge"></div>
           <div id="mob-style-toggle" style="display:none">
             <button class="btn-style active" id="mob-btn-style-sp" onclick="setSessionStyle('SP')">SP</button>
             <button class="btn-style" id="mob-btn-style-dp" onclick="setSessionStyle('DP')">DP</button>
           </div>
+          <div id="mob-uuid-display"></div>
         </div>
-        <div class="mob-sim-controls">
-          <div id="mob-sim-badge">SIM ACTIVE</div>
-          <button id="mob-btn-reset" onclick="resetSim()">RESET SIM</button>
-        </div>
-        <div id="mob-uuid-display"></div>
       </div>
 
       <div id="target-section">
         <div class="target-input-row">
-          <label>目標 FLARE SKILL</label>
+          <label for="target-val">目標 FLARE SKILL</label>
           <input type="number" id="target-val" placeholder="---" min="0" max="94000" oninput="onTargetInput()">
           <button id="btn-target-clear" onclick="clearTarget()">✕</button>
         </div>
-        <div class="target-presets" id="target-presets"></div>
+        <select id="target-presets" aria-label="目標プリセット" onchange="this.value?setTarget(Number(this.value)):clearTarget()"></select>
       </div>
 
+      <div id="target-display"></div>
+      <div id="sim-result"></div>
       <div id="sim-color-toggle-row">
-        <label><input type="checkbox" id="chk-sim-colors" checked onchange="toggleSimColors(this.checked)">SIM色分け表示</label>
+        <label><input type="checkbox" id="chk-sim-colors" checked onchange="toggleSimColors(this.checked)">変更箇所を色分け</label>
         <label><input type="checkbox" id="chk-simout" onchange="toggleSimOut(this.checked)">除外曲を非表示</label>
       </div>
 
       <div class="mode-row">
-        <div class="mode-btn on" id="modeBtn-new" onclick="switchMode('new')">新規スコア</div>
-        <div class="mode-btn" id="modeBtn-update" onclick="switchMode('update')">既存更新</div>
-        <div class="mode-btn" id="modeBtn-candidate" onclick="switchMode('candidate')">候補曲</div>
+        <button type="button" class="mode-btn on" id="modeBtn-new" onclick="switchMode('new')">曲を追加</button>
+        <button type="button" class="mode-btn" id="modeBtn-update" onclick="switchMode('update')">ランク変更</button>
+        <button type="button" class="mode-btn" id="modeBtn-candidate" onclick="switchMode('candidate')">練習候補</button>
       </div>
 
       <!-- New score form -->
       <div id="form-new">
         <div class="fg">
-          <label>CATEGORY</label>
+          <label for="n-cat">カテゴリ</label>
           <select id="n-cat">
             <option value="CLASSIC">CLASSIC</option>
             <option value="WHITE">WHITE</option>
@@ -1050,11 +1038,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           </select>
         </div>
         <div class="fg">
-          <label>SONG NAME</label>
+          <label for="n-name">曲名</label>
           <input type="text" id="n-name" value="新曲" onkeydown="if(event.key==='Enter'){event.preventDefault();addOrUpdateNewEntry();}">
         </div>
         <div class="frow">
-          <div class="fg"><label>DIFF</label>
+          <div class="fg"><label for="n-diff">難易度</label>
             <select id="n-diff">
               <option value="CHALLENGE">CHALLENGE</option>
               <option value="EXPERT">EXPERT</option>
@@ -1063,15 +1051,15 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
               <option value="BEGINNER">BEGINNER</option>
             </select>
           </div>
-          <div class="fg"><label>LV</label><select id="n-level"></select></div>
-          <div class="fg"><label>RANK</label><select id="n-rank"></select></div>
+          <div class="fg"><label for="n-level">レベル</label><select id="n-level"></select></div>
+          <div class="fg"><label for="n-rank">ランク</label><select id="n-rank"></select></div>
         </div>
         <button class="btn-add" id="btn-add-entry" onclick="addOrUpdateNewEntry()">+ 追加</button>
       </div>
 
       <!-- Candidate form -->
       <div id="form-candidate" style="display:none">
-        <div class="fg"><label>CATEGORY</label>
+        <div class="fg"><label for="c-cat">カテゴリ</label>
           <select id="c-cat">
             <option value="CLASSIC">CLASSIC</option>
             <option value="WHITE">WHITE</option>
@@ -1079,11 +1067,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           </select>
         </div>
         <div class="fg">
-          <label>SONG NAME</label>
+          <label for="c-name">曲名</label>
           <input type="text" id="c-name" value="候補曲" onkeydown="if(event.key==='Enter'){event.preventDefault();addCandidateEntry();}">
         </div>
         <div class="frow">
-          <div class="fg"><label>DIFF</label>
+          <div class="fg"><label for="c-diff">難易度</label>
             <select id="c-diff">
               <option value="CHALLENGE">CHALLENGE</option>
               <option value="EXPERT">EXPERT</option>
@@ -1092,52 +1080,48 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
               <option value="BEGINNER">BEGINNER</option>
             </select>
           </div>
-          <div class="fg"><label>LV</label><select id="c-level"></select></div>
-          <div class="fg"><label>RANK</label><select id="c-rank"></select></div>
+          <div class="fg"><label for="c-level">レベル</label><select id="c-level"></select></div>
+          <div class="fg"><label for="c-rank">ランク</label><select id="c-rank"></select></div>
         </div>
-        <div class="fg"><label>TIER</label>
+        <div class="fg"><label for="c-tier">練習時期</label>
           <select id="c-tier">
-            <option value="SOON">SOON - すぐ上げられそう</option>
-            <option value="MID">MID - 中期目標</option>
-            <option value="LONG">LONG - 長期目標</option>
+            <option value="SOON">近いうちに</option>
+            <option value="MID">中期目標</option>
+            <option value="LONG">長期目標</option>
           </select>
         </div>
         <button class="btn-add" id="btn-add-cand" onclick="addCandidateEntry()">+ 候補に追加</button>
-        <div id="cand-note-section" style="display:none">
-          <div class="note-label">SONG NOTE</div>
+        <details id="cand-note-section" style="display:none">
+          <summary>曲メモ</summary>
           <textarea id="cand-note-area" maxlength="140" placeholder="この曲へのメモ（140字以内）" oninput="onNoteInput(this)"></textarea>
           <div class="comment-count" id="cand-note-count">0/140</div>
-        </div>
+        </details>
       </div>
 
       <!-- Update existing form -->
       <div id="form-update" style="display:none">
         <div class="bulk-toggle-row">
-          <button type="button" id="btn-bulk-toggle" class="btn-bulk-toggle" onclick="toggleBulkMode()">☑ 一括選択モード</button>
+          <button type="button" id="btn-bulk-toggle" class="btn-bulk-toggle" onclick="toggleBulkMode()">☑ 一括編集</button>
         </div>
-        <div class="fg"><label>CATEGORY</label>
+        <div class="fg"><label for="u-cat">カテゴリ</label>
           <select id="u-cat" onchange="refreshUpdateSongs();syncUpdateNote()">
             <option value="CLASSIC">CLASSIC</option>
             <option value="WHITE">WHITE</option>
             <option value="GOLD">GOLD</option>
           </select>
         </div>
-        <div class="fg"><label>SONG</label><select id="u-song" onchange="syncUpdateNote()"></select></div>
-        <div class="fg"><label>NEW RANK</label><select id="u-rank"></select></div>
-        <div id="note-section" style="display:none">
-          <div class="note-label">SONG NOTE</div>
+        <div class="fg"><label for="u-song">曲名</label><div class="song-field-controls"><select id="u-song" onchange="syncUpdateNote()"></select><button type="button" class="song-delete" id="btn-delete-entry" onclick="deleteSelectedEntry()" aria-label="選択した曲を削除">削除</button></div></div>
+        <div class="fg"><label for="u-rank">目標ランク</label><select id="u-rank" onchange="addUpdateEntry()"><option value="" disabled>ランクを選択</option></select></div>
+        <details id="note-section" style="display:none">
+          <summary>曲メモ</summary>
           <textarea id="note-area" maxlength="140" placeholder="この曲へのメモ（140字以内）" oninput="onNoteInput(this)"></textarea>
           <div class="comment-count" id="note-count">0/140</div>
-        </div>
-        <div style="display:flex;gap:6px">
-          <button class="btn-add" style="flex:1;margin-bottom:8px" onclick="addUpdateEntry()">✓ 適用</button>
-          <button class="btn-del" onclick="deleteSelectedEntry()">削除</button>
-        </div>
+        </details>
       </div>
 
       <div id="parent-section" style="display:none">
         <div class="parent-head">
-          <span class="parent-label">バージョン履歴 (<span id="parent-count">0</span>世代)</span>
+          <span class="parent-label">バージョン履歴 (<span id="parent-count">0</span>件)</span>
           <span class="parent-curr" id="parent-curr"></span>
         </div>
         <div class="parent-tree" id="parent-tree"></div>
@@ -1145,15 +1129,14 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       </div>
 
       <div id="sim-comment-section">
-        <div class="comment-label">COMMENT</div>
+        <div class="comment-label">メモ</div>
         <textarea id="sim-comment-area" maxlength="140" placeholder="シミュレーションへのメモ（140字以内）" oninput="onCommentInput(this)"></textarea>
         <div class="comment-count" id="comment-count">0/140</div>
       </div>
 
-      <div id="target-display"></div>
 
-      <div id="sim-result"></div>
 
+      <div id="sim-stats"></div>
       <div id="sim-changes"></div>
 
       <div id="new-entries-list" class="sim-pending-list"></div>
@@ -1162,131 +1145,66 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
       <div id="candidate-list" class="sim-pending-list"></div>
 
     </div>
+    <div id="editor-actions-slot"></div>
   </div>
 </div>
 
+<div id="score-legend" class="score-legend" aria-label="色の凡例" hidden></div>
+<div id="mobile-actions-home">
+<div id="mobile-actions">
+  <div id="mobile-total" role="status" aria-live="polite" aria-label="合計フレアスキル" hidden>
+    <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
+    <div class="mobile-total-values"><span id="mobile-total-before"></span><span class="total-arrow">→</span><strong id="mobile-total-after"></strong></div>
+  </div>
+  <button id="mob-save" type="button" onclick="saveOrShare()" aria-label="計画を保存" hidden disabled>保存</button>
+  <button id="mob-fab" type="button" onclick="toggleMobRpane()" aria-label="編集パネルを開く" aria-controls="right" aria-expanded="false">編集</button>
+</div>
+</div>
+<div id="bulk-toolbar" role="region" aria-label="一括編集" hidden>
+  <div class="bulk-selection-state"><strong>一括選択中</strong><span id="bulk-count" role="status" aria-live="polite">0曲</span></div>
+  <div class="bulk-rank-field"><label for="bulk-rank">フレアランク</label><select id="bulk-rank" onchange="changeBulkRank()" disabled><option value="" disabled>選択</option></select></div>
+  <button type="button" class="btn-sm" onclick="toggleBulkMode()">終了</button>
+  <div id="bulk-total" aria-live="polite"></div>
+</div>
 <div id="mob-footer"></div>
 <div id="mob-overlay" onclick="closeMobRpane()"></div>
-<button id="mob-fab" onclick="toggleMobRpane()" aria-label="シミュレーターを開く">☰</button>
 
 <!-- Help Modal -->
 <div id="help-modal">
   <div class="modal-box help-modal-box">
     <h2>使い方</h2>
     <div class="help-content">
-
-      <div class="help-section">
-        <h3>概要</h3>
-        <p>DDR のフレアスキルをシミュレーションする非公式ツールです。ブックマークレットで DDR World から自分のスコアデータを取得し、新規スコアの追加・既存スコアの更新・削除によってスキル合計値がどう変わるかをシミュレーションできます。シミュレーション結果は URL で保存・共有でき、画像としてダウンロードすることもできます。</p>
-        <p style="margin-top:6px;">保存データは<strong>最終アクセスから 365 日</strong>を超えると週次処理で自動削除されます。「JSONとしてDL」でのバックアップを推奨します。</p>
-        <p style="margin-top:6px;font-size:11px;">※ 本ツールは KONAMI および DDR World と無関係の非公式ツールです。</p>
-      </div>
-
-      <div class="help-section">
-        <h3>ブックマークレット登録</h3>
-        <div style="background:#2a1a1a;border:1px solid #a06060;border-radius:4px;padding:8px 10px;margin:2px 0 8px;font-size:12px;line-height:1.7;color:#ffb090;">
-          <strong>【2026年8月 更新】</strong>親UUIDを指定して実データをバージョン履歴へ接続できるよう、ブックマークレットを更新しました。以前に登録済みの方も下のコードで<strong>再登録</strong>してください。
-        </div>
-        <ol style="padding-left:16px;margin:4px 0;">
-          <li class="help-section li" style="font-size:12px;color:#a0a0c0;line-height:1.75;">下のコードをコピーする</li>
-          <li class="help-section li" style="font-size:12px;color:#a0a0c0;line-height:1.75;">ブラウザのブックマークを新規作成し、URL欄にそのままペーストする</li>
-          <li class="help-section li" style="font-size:12px;color:#a0a0c0;line-height:1.75;">DDR World のフレアスキル対象楽曲ページ（<a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_single.html" target="_blank" rel="noopener" style="color:#8080c0;text-decoration:underline;">SP</a> / <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html" target="_blank" rel="noopener" style="color:#8080c0;text-decoration:underline;">DP</a>）でブックマークを実行する</li>
-        </ol>
-        <div class="bml-copy-box" id="bml-code"></div>
-        <button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button>
-      </div>
-
-      <div class="help-section">
-        <h3>インポート方法</h3>
-        <ul>
-          <li><strong>ブックマークレット</strong> — KONAMI の DDR World 公式 Web サイトにログインし、フレアスキル対象楽曲ページで実行します。開いたシミュレータ画面で親UUID・共有URLを指定し、実データの新規曲ごとに省略登録曲へ紐づけるか、新規フレアとして扱うかを選択できます。作成した子UUIDは次回の親候補として自動入力されます。</li>
-          <li><strong>JSON読込</strong> — 以前に「JSONとしてDL」で保存したファイルをインポートできます。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>シミュレーション</h3>
-        <ul>
-          <li><strong>新規スコア</strong> — 新規でフレアスキルを更新した場合の、スキル表への影響をシミュレーション。</li>
-          <li><strong>既存更新</strong> — 既存スコアのランクアップをシミュレーション。テーブルの行をクリックすると自動で選択されます。</li>
-          <li><strong>候補曲</strong> — SOON / MID / LONG のティアで練習候補を管理。シミュレーション結果には影響しません。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>SP / DP</h3>
-        <ul>
-          <li>ブックマークレットまたは JSON 読込時に SP / DP を判別してロックします。</li>
-          <li>新規シミュレーション時はヘッダーのトグルで切り替えられます。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>保存・共有</h3>
-        <ul>
-          <li><strong>シミュレーションを保存</strong> — 外部サービスのデータベースに保存し、URLが変わります。ブックマーク登録すると後からこのシミュレーションにアクセスしやすくなります。</li>
-          <li><strong>フォーク</strong> — 共有されたシミュレーションは自分なりに編集することができます。元のデータは変更されず、新規のレコードとして保存されます。URLを知っている人は誰でも閲覧・フォークできます。</li>
-          <li><strong>JSONとしてDL</strong> — ローカルにデータを JSON としてダウンロードします。JSON読込で復元できます。</li>
-          <li><strong>画像としてDL</strong> — スキル表・集計・コメントを含む画像を生成します。</li>
-          <li><strong>𝕏 で共有</strong> — 現在のスキル合計とランクを X に投稿します。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>目標スキル値</h3>
-        <ul>
-          <li>右ペイン上部に目標値を入力すると、現在値との差分と進捗バーが表示されます。</li>
-          <li>プリセット（ランク境界値）から選ぶこともできます。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>楽曲メモ・コメント</h3>
-        <ul>
-          <li><strong>楽曲メモ</strong> — テーブルの行をクリックすると右ペインにメモ欄が表示されます（140字以内）。</li>
-          <li><strong>全体コメント</strong> — シミュレーション全体へのコメント。画像化時に含まれます。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>データの有効期限</h3>
-        <ul>
-          <li>保存データは<strong>最終アクセスから 365 日</strong>を超えると毎週日曜 9:00（日本時間）の処理で自動削除されます。</li>
-          <li>URL にアクセスするたびに有効期限が延長されます。</li>
-          <li>期限が近づくと警告が表示されます。「JSONとしてDL」でバックアップを保存しておくことを推奨します。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>データポリシー</h3>
-        <ul>
-          <li>ブックマークレットは KONAMI 公式の DDR World ページ上の<strong>楽曲スコアデータのみ</strong>を取得します。</li>
-          <li>取得する情報: 楽曲名・難易度・レベル・フレアランク・フレアスキル値・達成日</li>
-          <li>プレイヤー名・アカウント情報・その他の個人情報は<strong>一切取得しません</strong>。</li>
-          <li>取得データは外部サービスのデータベースに保存され、有効期限経過後に自動削除されます。</li>
-        </ul>
-      </div>
-
-      <div class="help-section">
-        <h3>📱 モバイル版の操作</h3>
-        <ul>
-          <li><strong>右下の ☰ ボタン</strong> — シミュレーターパネル（右ペイン）の開閉。スコア入力・目標値設定はここから。</li>
-          <li><strong>枠ヘッダ（CLASSIC / WHITE / GOLD）をタップ</strong> — その枠の表をトグル（折りたたみ／展開）。3枠すべて閉じるとページ先頭に戻ります。</li>
-          <li><strong>CANDIDATES をタップ</strong> — 候補曲リストの折りたたみ／展開。候補曲を追加すると自動で展開されます。</li>
-          <li><strong>SP / DP 切替</strong> — シミュレーターパネル上部（右ペイン内）から変更できます。</li>
-          <li><strong>UUID</strong> — シミュレーターパネル上部に短縮表示されます。</li>
-        </ul>
-      </div>
-
-      <div class="help-credit">
-        <div>Developed by <strong>H4rug</strong> &nbsp;·&nbsp; <a href="https://x.com/harug_game" target="_blank">𝕏 @harug_game</a></div>
-        <div>Built with <strong>Claude Code</strong> &nbsp;·&nbsp; Powered by <strong>Supabase</strong></div>
-      </div>
-
+      <div class="help-section"><h3>フレアスキル表を取り込む</h3><ol style="padding-left:20px">
+        <li>下の「コードをコピー」を押してください。</li>
+        <li>空のブックマークを作成し、URL欄にコピーしたコードを貼り付けてください。</li>
+        <li>DDR公式サイトにログインし、フレアスキル対象楽曲ページ（<a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_single.html" target="_blank" rel="noopener">SP</a> / <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html" target="_blank" rel="noopener">DP</a>）を開きます。</li>
+        <li>公式ページを開いたまま、作成したブックマークを実行してください。</li>
+        <li>シミュレーターが開いたら「取り込む」を押してください。</li>
+      </ol><p>このページを一度ブックマークしてから、URL欄を編集する方法でも登録できます。</p>
+      <div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
+      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を変更すると反映されます。</p><p>「一括編集」を押すと複数の曲を選べます。画面下のフレアランクを変更し、選択を終えたら「終了」を押してください。</p></div>
+      <div class="help-section"><h3>曲を追加</h3><p>既存のフレア対象とは別に、新規の楽曲として挿入します。</p><p>「曲を追加」で曲情報を入力し、「＋ 追加」を押してください。スマホでは画面下の「編集」から開けます。</p></div>
+      <div class="help-section"><h3>曲を削除</h3><p>表の曲をタップして「削除」を押すと、計算対象から外れます。取り込んだ曲の削除は、削除一覧の「×」で取り消せます。</p></div>
+      <div class="help-section"><h3>練習候補</h3><p>シミュレーションの合計値を変えずに、今後のスキル候補を時期別に登録しておけます。</p></div>
+      <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLと共有画面が開きます。保存後はボタンが「共有」に変わり、URLのコピーや画像保存、Xへの投稿ができます。</p></div>
+      <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式ページでブックマークレットを再実行し、取り込み画面の「比較元」で保存済みの計画を選んでください。</p></details>
+      <details class="help-section"><summary>保存データについて</summary><p>保存した計画は、URLを知っている人が閲覧できます。</p><p>最終アクセスから365日経過するとデータは削除されます。</p><p>取り込む情報は、曲名・難易度・レベル・フレアランク・フレアスキル値です。</p></details>
+      <p style="font-size:11px;color:var(--tp-text-3)">KONAMI・DDR Worldとは無関係の非公式ツールです。<a href="https://x.com/harug_game" target="_blank" rel="noopener">@harug_game</a></p>
     </div>
     <div class="modal-actions">
       <button class="btn-modal btn-close" onclick="closeHelp()">閉じる</button>
     </div>
+  </div>
+</div>
+
+<div id="saved-plans-modal">
+  <div class="modal-box saved-plans-box">
+    <h2>保存済み</h2>
+    <p>このブラウザに登録した計画を整理できます。</p>
+    <div id="saved-plan-list"></div>
+    <p id="saved-plans-status" role="status"></p>
+    <div id="removed-plan-feedback" hidden><span>一覧から削除しました</span> <button class="btn-sm" onclick="undoRemoveSavedRecord()">元に戻す</button></div>
+    <div class="modal-actions"><button class="btn-modal btn-close" onclick="closeDialog('saved-plans-modal')">閉じる</button></div>
   </div>
 </div>
 
@@ -1295,9 +1213,8 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <div class="modal-box">
     <h2>データ有効期限のお知らせ</h2>
     <p id="ttl-modal-msg"></p>
-    <p>JSONダウンロードでバックアップを保存できます。</p>
     <div class="modal-actions">
-      <button class="btn-modal btn-copy" onclick="downloadJSON();closeTTLModal()">JSONダウンロード</button>
+      <button class="btn-modal btn-copy" onclick="downloadJSON();closeTTLModal()">バックアップ</button>
       <button class="btn-modal btn-close" onclick="closeTTLModal()">閉じる</button>
     </div>
   </div>
@@ -1307,53 +1224,43 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <!-- Actual data import / parent mapping modal -->
 <div id="actual-import-modal">
   <div class="modal-box" style="width:min(760px,94vw);max-height:86vh;overflow:auto;text-align:left;">
-    <h2>最新の実データを保存</h2>
+    <h2>フレアスキル表を取り込む</h2>
+    <p id="actual-import-summary"></p>
     <div class="fg">
-      <label>実データ名（30字以内）</label>
-      <input type="text" id="actual-import-title" maxlength="30">
+      <label for="actual-import-target">目標フレアスキル（任意）</label>
+      <input type="number" id="actual-import-target" min="1" max="94000" step="1" placeholder="未設定">
+      <button type="button" class="btn-sm import-target-suggestion" id="actual-import-target-suggestion" onclick="useImportTargetSuggestion()" hidden></button>
     </div>
-    <div class="fg">
-      <label>親シミュレーションのUUIDまたは共有URL（任意）</label>
-      <input type="text" id="actual-import-parent" placeholder="UUID または ?id=... の共有URL">
+    <div class="fg" id="actual-import-plan-row" hidden>
+      <div class="comparison-heading"><label for="actual-import-plan">比較元</label><button class="btn-sm" onclick="openSavedPlans()">整理</button></div>
+      <select id="actual-import-plan" onchange="selectImportComparison()"><option value="">比較しない</option></select>
     </div>
+    <details class="advanced-options" id="actual-import-options"><summary>名前・URLを指定</summary>
+      <div class="fg"><label for="actual-import-title">名前（任意）</label><input type="text" id="actual-import-title" maxlength="30"></div>
+      <div class="fg"><label for="actual-import-parent">比較元のURL・計画ID（任意）</label><input type="text" id="actual-import-parent" placeholder="保存した計画のURL" oninput="onImportParentInput()"></div>
+    </details>
     <div id="actual-import-status" style="font-size:11px;color:var(--tp-text-3);margin:8px 0;"></div>
     <div id="actual-import-mappings"></div>
     <div class="modal-actions">
-      <button id="actual-import-next" class="btn-modal btn-modal-green" onclick="prepareActualImport()">親を確認して次へ</button>
+      <button id="actual-import-next" class="btn-modal btn-modal-green" onclick="prepareActualImport()">取り込む</button>
       <button class="btn-modal btn-close" onclick="closeActualImportModal()">キャンセル</button>
     </div>
   </div>
 </div>
 
-<!-- Save Confirmation Modal -->
-<div id="save-parent-modal">
-  <div class="modal-box">
-    <h2>シミュレーションを保存</h2>
-    <div class="fg" style="margin-bottom:10px;">
-      <label>シミュレーション名（任意・30字以内）</label>
-      <input type="text" id="save-modal-title" maxlength="30">
-    </div>
-    <div id="save-modal-parent-row">
-      <p>現在のSim <span id="save-modal-parent-short" style="font-family:monospace;color:var(--tp-accent);"></span> をバージョン履歴に残すと、進捗や差分を追跡できます (最大3世代)。</p>
-    </div>
-    <div class="modal-actions">
-      <button id="save-modal-parent-btn" class="btn-modal btn-modal-green" onclick="closeSaveParentModal();saveToSupabase(true)">バージョン履歴として保存</button>
-      <button id="save-modal-independent-btn" class="btn-modal btn-copy" onclick="closeSaveParentModal();saveToSupabase(false)">独立して保存</button>
-      <button class="btn-modal btn-close" onclick="closeSaveParentModal()">キャンセル</button>
-    </div>
-  </div>
-</div>
-
-<!-- UUID Modal -->
+<!-- Share Modal -->
 <div id="uuid-modal">
   <div class="modal-box">
-    <h2>保存完了</h2>
-    <p>このURLをブックマーク登録してください。<br>次回アクセス時に自動でデータが読み込まれます。</p>
+    <h2>共有</h2>
+    <div id="share-preview" aria-busy="false">
+      <p id="share-preview-status" role="status"></p>
+      <img id="share-preview-image" alt="フレアスキル表の共有画像" hidden>
+      <button class="btn-modal btn-close" id="share-preview-retry" onclick="showModal(currentUUID)" hidden>再試行</button>
+    </div>
     <div class="modal-url" id="modal-url-text"></div>
     <div class="modal-actions">
       <button class="btn-modal btn-copy" onclick="copyModalURL()">URLをコピー</button>
-      <button class="btn-modal btn-modal-green" onclick="downloadJSON()">JSON DL</button>
-      <button class="btn-modal btn-modal-green" id="btn-image-modal" onclick="saveAsImage()">画像としてDL</button>
+      <button class="btn-modal btn-modal-green" id="btn-image-modal" onclick="saveAsImage()">画像を保存</button>
       <button class="btn-modal btn-x" onclick="shareOnX()">𝕏 で共有</button>
       <button class="btn-modal btn-close" onclick="closeModal()">閉じる</button>
     </div>
@@ -1361,6 +1268,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
+<script src="bookmarklet.js?v=20261215-20"></script>
+<script src="preview.js?v=20261215-20"></script>
+<script src="editor.js?v=20261215-20"></script>
 <script>
 // ============================================================
 // Constants
@@ -1478,6 +1388,7 @@ function ensureIds(dataObj){
 
 function buildSimData(withFlags=false) {
   const d = JSON.parse(JSON.stringify(skillData));
+  if(withFlags) CATS.forEach(cat=>d[cat].forEach(e=>delete e._sim));
   const delIds = new Set(simDeleteEntries.map(e=>e.entryId));
   CATS.forEach(cat=>{ d[cat]=d[cat].filter(e=>!delIds.has(e.id)); });
   // 逆順でpushすることで、最後に追加したエントリが同FS内の最上位になる（stable sort維持）
@@ -1523,15 +1434,16 @@ function rb(rankIdx){
   const cls=rankIdx===10?'EX':rankIdx===0?'none':n;
   return `<span class="rb rb-${cls}">${n}</span>`;
 }
-function diffSpan(diff,style){const d=getDiffDisplay(diff,style);return d?`<span class="diff-${d}">${d}</span>`:'';}
+function diffSpan(diff,style){const d=getDiffDisplay(diff,style);return d&&/^[bBDEC](SP|DP)$/.test(d)?`<span class="diff-${d}">${d}</span>`:'';}
 function entryKey(e){ return e.id||`${e.name}::${e.diff}`; }
 function recordTypeOf(data){ return data&&data._recordType==='actual'?'actual':'simulation'; }
 
 
 function renderTable(cat){
   const tbody=document.querySelector(`#tbl-${cat.toLowerCase()} tbody`);
-  const simD  =buildSimData();
-  const baseT30=top30(skillData[cat]);
+  const comparison=comparisonContext();
+  const simD=comparison.after;
+  const baseT30=top30(comparison.before[cat]);
   const newT30 =top30(simD[cat]);
   const baseTotal=baseT30.reduce((s,e)=>s+e.fs,0);
   const newTotal =newT30.reduce((s,e)=>s+e.fs,0);
@@ -1539,7 +1451,7 @@ function renderTable(cat){
   const baseIds=new Set(baseT30.map(e=>e.id));
   const newIds =new Set(newT30.map(e=>e.id));
   const simNewIds=new Set(simNewEntries.map(e=>e.id));
-  const updIds=new Set(simUpdateEntries.filter(u=>u.cat===cat).map(u=>u.entryId));
+  const beforeById=new Map(comparison.before[cat].map(e=>[e.id,e]));
   const comparisonParent=currentRecordType==='actual'&&parentChain.length?parentChain[0].data:null;
   const comparisonType=recordTypeOf(comparisonParent);
   const planMode=!!comparisonParent&&comparisonType==='simulation';
@@ -1548,20 +1460,20 @@ function renderTable(cat){
   // 既存曲を「新規」と誤判定しないため。
   const parentEntries=comparisonParent?(comparisonParent[cat]||[]):[];
   const parentById=new Map(parentEntries.map(e=>[entryKey(e),e]));
-  const plannedEntries=planMode?parentEntries.filter(e=>e._sim==='new'||e._sim==='mod'):[];
+  const plannedEntries=planMode?plannedEntriesFor(comparisonParent,cat):[];
   const plannedById=new Map(plannedEntries.map(e=>[entryKey(e),e]));
   const mappedPlanByActualId=new Map();
   plannedEntries.forEach(e=>{
     const mappedId=parentMappings[entryKey(e)];
     if(mappedId) mappedPlanByActualId.set(mappedId,e);
   });
-  const baseline=planMode&&parentChain[1]?(parentChain[1].data||null):null;
+  const baseline=planMode?actualBaselineForPlan(comparisonParent):null;
   const baselineById=new Map((baseline?(baseline[cat]||[]):[]).map(e=>[entryKey(e),e]));
-  const actualBaseIds=new Set(baseT30.map(e=>entryKey(e)));
+  const actualBaseIds=new Set(top30(skillData[cat]).map(e=>entryKey(e)));
 
   document.getElementById(`fs-${cat.toLowerCase()}`).textContent=newTotal.toLocaleString();
   const dEl=document.getElementById(`d-${cat.toLowerCase()}`);
-  if(hasSimActive()&&delta!==0){
+  if(comparison.available&&delta!==0){
     dEl.textContent=dStr(delta);
     dEl.style.color=delta>0?'#48d898':'#d84848';
   } else { dEl.textContent=''; }
@@ -1586,18 +1498,17 @@ function renderTable(cat){
     }
     if(simNewIds.has(e.id)){
       if(showSimColors) cls='sim-in row-clickable';
-      onclick=`onclick="editNewEntry('${esc(e.id)}')"`;
+      onclick=`onclick="editNewEntry(${jsArg(e.id)})"`;
     } else {
-      if(showSimColors&&updIds.has(e.id)) cls='sim-mod row-clickable';
-      else if(showSimColors&&e._sim==='new') cls='sim-in row-clickable';
-      else if(showSimColors&&e._sim==='mod') cls='sim-mod row-clickable';
-      if(bulkMode){
-        bulkChk=true;
-        if(bulkSelectedEntries.has(cat+'::'+e.id)) cls+=' bulk-selected';
-        onclick=`onclick="toggleBulkSelect('${cat}','${esc(e.id)}')"`;
-      } else {
-        onclick=`onclick="selectRowForUpdate('${cat}','${esc(e.id)}')"`;
-      }
+      const beforeEntry=beforeById.get(e.id);
+      if(showSimColors&&!beforeEntry)cls='sim-in row-clickable';
+      else if(showSimColors&&(beforeEntry.rankIdx!==e.rankIdx||beforeEntry.fs!==e.fs))cls='sim-mod row-clickable';
+      onclick=`onclick="selectRowForUpdate('${cat}',${jsArg(e.id)})"`;
+    }
+    if(bulkMode){
+      bulkChk=true;
+      if(bulkSelectedEntries.has(cat+'::'+e.id)) cls+=' bulk-selected';
+      onclick=`onclick="toggleBulkSelect('${cat}',${jsArg(e.id)})"`;
     }
     if(progress) cls+=' plan-'+progress;
     else if(actualMode&&actualEntry&&(!parentEntry||actualEntry.rankIdx!==parentEntry.rankIdx)) cls+=' actual-change';
@@ -1605,7 +1516,7 @@ function renderTable(cat){
     const posCell=bulkChk
       ?`<td class="pos bulk-chk">${bulkSelectedEntries.has(cat+'::'+e.id)?'☑':'☐'}</td>`
       :`<td class="pos${hasNote?' has-note':''}">${i+1}</td>`;
-    html+=`<tr class="${cls}" ${onclick}>
+    html+=`<tr class="${cls}" ${onclick} tabindex="0" role="button" ${bulkMode?`aria-pressed="${bulkSelectedEntries.has(cat+'::'+e.id)}"`:''} data-entry-id="${esc(e.id)}" aria-label="${esc(e.name)}を${bulkMode?'選択':'編集'}">
       ${posCell}
       <td class="sname" title="${esc(e.name)}">${esc(e.name)}</td>
       <td>${diffSpan(e.diff,e.style)}</td>
@@ -1637,7 +1548,7 @@ function renderTable(cat){
       <td class="fsv">${e.fs}</td>
     </tr>`;
   });
-  if(showSimOut&&actualMode) top30(parentEntries).filter(e=>!actualBaseIds.has(entryKey(e))).forEach(e=>{
+  if(showSimOut&&actualMode) top30(parentEntries).filter(e=>!actualBaseIds.has(entryKey(e))&&!removedRows.some(r=>r.id===e.id)).forEach(e=>{
     html+=`<tr class="actual-change actual-out">
       <td class="pos">-</td>
       <td class="sname" title="${esc(e.name)}">${esc(e.name)}</td>
@@ -1670,21 +1581,7 @@ function renderHeader(){
   } else if(next){ nv.textContent=(next.min-total).toLocaleString(); nl.textContent=`→ ${fmtRank(next)}`; }
   else { nv.textContent='★'; nl.textContent='MAX RANK'; }
   document.getElementById('sim-badge').classList.toggle('on',hasSimActive());
-  // Mobile stats sync
-  const mTotal=document.getElementById('mob-hd-total-val');
-  const mRank =document.getElementById('mob-hd-rank-val');
-  const mNext =document.getElementById('mob-hd-next-val');
-  const mNextL=document.getElementById('mob-hd-next-lbl');
-  if(mTotal) mTotal.textContent=total.toLocaleString();
-  if(mRank)  mRank.textContent=fmtRank(rank);
-  if(mNext&&mNextL){
-    if(targetSkill){ const d=targetSkill-total; if(d<=0){mNext.textContent='✓';mNextL.textContent='目標達成！';}else{mNext.textContent=d.toLocaleString();mNextL.textContent='→ 目標';} }
-    else if(next){ mNext.textContent=(next.min-total).toLocaleString(); mNextL.textContent=`→ ${fmtRank(next)}`; }
-    else { mNext.textContent='★'; mNextL.textContent='MAX RANK'; }
-  }
-  const mBadge=document.getElementById('mob-sim-badge');
   const mReset=document.getElementById('mob-btn-reset');
-  if(mBadge) mBadge.classList.toggle('on',hasSimActive());
   if(mReset) mReset.classList.toggle('on',hasSimActive());
 }
 
@@ -1695,15 +1592,16 @@ function renderPendingList(entries, elId, editFn, removeFn) {
     <div class="sim-pending-item${e.id===editingNewId?' active':''}" id="spi-${esc(e.id)}">
       <span class="spi-name" title="${esc(e.name||e.id)}">${esc(e.name||e.label||e.id)}</span>
       <span class="spi-info">${esc(e.infoStr||'')}</span>
-      <button class="spi-btn" onclick="${editFn}('${esc(e.id)}')" title="編集">✏</button>
-      <button class="spi-btn del" onclick="${removeFn}('${esc(e.id)}')" title="削除">✕</button>
+      <button class="spi-btn" onclick="${editFn}(${jsArg(e.id)})" title="編集">✏</button>
+      <button class="spi-btn del" onclick="${removeFn}(${jsArg(e.id)})" title="削除">✕</button>
     </div>`).join('');
 }
 
 function renderSimResult(){
   const el=document.getElementById('sim-result');
-  const grandBase=grandTotal(skillData);
-  const grandNew =grandTotal(buildSimData());
+  const comparison=comparisonContext();
+  const grandBase=grandTotal(comparison.before);
+  const grandNew=grandTotal(comparison.after);
   const gDelta   =grandNew-grandBase;
   const rankBase =getRank(grandBase);
   const rankNew  =getRank(grandNew);
@@ -1744,25 +1642,20 @@ function renderSimResult(){
     }
   }
 
-  // Per-cat summary
   let catsHtml='';
   let allAdded=[],allRemoved=[],allMod=[];
   for(const cat of CATS){
-    const baseT=catTotal(skillData[cat]);
-    const newT =catTotal(buildSimData()[cat]);
-    const d=newT-baseT;
-    catsHtml+=`<div class="sr-catline"><span>${cat}</span>
-      <span>${baseT.toLocaleString()} → ${newT.toLocaleString()} <span class="cd ${dCls(d)}">(${dStr(d)})</span></span>
-    </div>`;
-    const b30=top30(skillData[cat]),n30=top30(buildSimData()[cat]);
-    const bIds=new Set(b30.map(e=>e.id)),nIds=new Set(n30.map(e=>e.id));
-    const snIds=new Set(simNewEntries.filter(e=>e.cat===cat).map(e=>e.id));
-    n30.filter(e=>!bIds.has(e.id)&&snIds.has(e.id)).forEach(e=>allAdded.push({...e,cat}));
-    b30.filter(e=>!nIds.has(e.id)).forEach(e=>allRemoved.push({...e,cat}));
-    simUpdateEntries.filter(u=>u.cat===cat).forEach(u=>{
-      const oe=skillData[cat].find(e=>e.id===u.entryId);
-      const ne=buildSimData()[cat].find(e=>e.id===u.entryId);
-      if(oe&&ne&&oe.rankIdx!==ne.rankIdx)allMod.push({oe,ne});
+    const baseT=catTotal(comparison.before[cat]),newT=catTotal(comparison.after[cat]),d=newT-baseT;
+    catsHtml+=`<div class="sr-catline"><span>${cat}</span><span>${baseT.toLocaleString()} → ${newT.toLocaleString()} <span class="cd ${dCls(d)}">(${dStr(d)})</span></span></div>`;
+    const beforeEntries=comparison.before[cat],afterEntries=comparison.after[cat];
+    const b30=top30(beforeEntries),n30=top30(afterEntries);
+    const beforeById=new Map(beforeEntries.map(e=>[e.id,e]));
+    const newIds=new Set(n30.map(e=>e.id));
+    n30.filter(e=>!beforeById.has(e.id)).forEach(e=>allAdded.push({...e,cat}));
+    b30.filter(e=>!newIds.has(e.id)).forEach(e=>allRemoved.push({...e,cat}));
+    afterEntries.forEach(ne=>{
+      const oe=beforeById.get(ne.id);
+      if(oe&&(oe.rankIdx!==ne.rankIdx||oe.fs!==ne.fs))allMod.push({oe,ne});
     });
   }
 
@@ -1786,15 +1679,22 @@ function renderSimResult(){
   el.innerHTML=`
     <div class="sr-block">
       <div class="sr-delta">
-        <div style="font-size:12px;color:#484860;margin-bottom:4px;">${grandBase.toLocaleString()} → ${grandNew.toLocaleString()}</div>
+        <div class="sr-before-after">
+          <div class="sr-total"><span class="sr-total-label">変更前</span><strong class="sr-total-value rank-colored" data-skill="${grandBase}" style="${getTargetRankStyle(grandBase).valStyle}">${grandBase.toLocaleString()}</strong><span class="sr-total-rank">${fmtRank(rankBase)}</span></div>
+          <span class="sr-total-arrow" aria-hidden="true">→</span>
+          <div class="sr-total"><span class="sr-total-label">変更後</span><strong class="sr-total-value rank-colored" data-skill="${grandNew}" style="${getTargetRankStyle(grandNew).valStyle}">${grandNew.toLocaleString()}</strong><span class="sr-total-rank">${fmtRank(rankNew)}</span></div>
+        </div>
         <div class="dv ${dCls(gDelta)}">${dStr(gDelta)}</div>
         <div class="dl">TOTAL FLARE SKILL</div>
       </div>
       ${rankUp?`<div class="sr-rank">🎉 ${fmtRank(rankBase)} → ${fmtRank(rankNew)}</div>`:''}
       <div class="sr-cats">${catsHtml}</div>
     </div>
-    ${progHtml}
-    ${buildStatsHtml()}`;
+    ${targetSkill?'':progHtml}
+    `;
+  document.getElementById("sim-stats").innerHTML=buildStatsHtml();
+
+  if(targetSkill)document.getElementById('target-display').insertAdjacentHTML('beforeend',progHtml);
 
   // CHANGESは別divに分離
   const cel=document.getElementById('sim-changes');
@@ -1802,7 +1702,8 @@ function renderSimResult(){
 }
 
 function buildStatsHtml(){
-  const simD=hasSimActive()?buildSimData():null;
+  const comparison=comparisonContext();
+  const simD=comparison.available?comparison.after:null;
   function dist(data,cat){
     const d={};
     top30(data[cat]).forEach(e=>{const k=`Lv${e.level} ${RANK_NAMES[e.rankIdx]}`;d[k]=(d[k]||0)+1;});
@@ -1810,7 +1711,7 @@ function buildStatsHtml(){
   }
   let html='<div class="sr-changes" style="margin-bottom:8px"><div class="sr-ch-title">STATS</div>';
   for(const cat of CATS){
-    const bd=dist(skillData,cat);
+    const bd=dist(comparison.before,cat);
     const sd=simD?dist(simD,cat):null;
     const keys=[...new Set([...Object.keys(bd),...(sd?Object.keys(sd):[])])]
       .sort((a,b)=>{
@@ -1820,7 +1721,7 @@ function buildStatsHtml(){
         return RANK_NAMES.indexOf(br)-RANK_NAMES.indexOf(ar);
       });
     html+=`<div class="stats-cat-title ${cat.toLowerCase()}" style="margin-top:8px">${cat}</div>
-      <table class="stats-tbl"><thead><tr><th>項目</th><th>現在</th>${sd?'<th>SIM</th><th>Δ</th>':''}</tr></thead><tbody>`;
+      <table class="stats-tbl"><thead><tr><th>項目</th>${sd?'<th>前</th><th>後</th><th>差</th>':'<th>譜面数</th>'}</tr></thead><tbody>`;
     for(const k of keys){
       const bv=bd[k]||0;
       const sv=sd?(sd[k]||0):null;
@@ -1885,18 +1786,21 @@ function updateEmptyBanner(){
   const isEmpty=CATS.every(c=>skillData[c].length===0);
   const hasNewSim=simNewEntries.length>0;
   document.getElementById('empty-banner').classList.toggle('on',isEmpty&&!hasNewSim);
-  document.getElementById('import-hint').classList.toggle('on',isEmpty&&hasNewSim);
+  document.body.classList.toggle('is-empty',isEmpty&&!hasNewSim);
 }
 
 function render(){
+  updateWorkflow();
   CATS.forEach(renderTable);
   renderHeader();
+  renderComparisonExtras();
   renderTarget();
   renderParentSection();
   updateSaveBtnLabel();
   updateEmptyBanner();
   updateActionButtons();
-  if(simMode==='update'){ refreshUpdateSongs(); updateBulkUI(); }
+  if(simMode==='update')refreshUpdateSongs();
+  updateBulkUI();
   renderPendingList(
     simNewEntries.map(e=>({...e,infoStr:`${e.cat} ${getDiffDisplay(e.diff,e.style)} Lv${e.level} ${RANK_NAMES[e.rankIdx]} ${e.fs}`})),
     'new-entries-list','editNewEntry','removeNewEntry'
@@ -1912,7 +1816,7 @@ function render(){
   renderSimResult();
   renderCandidates();
   renderPendingList(
-    candidateEntries.map(e=>({...e,infoStr:`${e.tier} ${e.cat} Lv${e.level} ${RANK_NAMES[e.rankIdx]}`})),
+    candidateEntries.map(e=>({...e,infoStr:`${tierLabel(e.tier)} ${e.cat} Lv${e.level} ${RANK_NAMES[e.rankIdx]}`})),
     'candidate-list','editCandidateEntry','removeCandidateEntry'
   );
 }
@@ -1940,24 +1844,26 @@ function addOrUpdateNewEntry(){
     document.getElementById('btn-add-entry').textContent='+ 追加';
     document.getElementById('btn-add-entry').classList.remove('editing');
   } else {
-    simNewEntries.push({id:`sim_new_${simCounter++}`,date:'9999-12-31',...v,fs});
-  simDirty=true;
+    simNewEntries.push({id:newEntryId('sim_new'),date:'9999-12-31',...v,fs});
+  markDirty();
   }
-  render();
+  sessionStyleLocked=true;renderStyleUI();
+  markDirty();render();
 }
 function editNewEntry(id){
   const e=simNewEntries.find(e=>e.id===id);if(!e)return;
+  if(window.innerWidth<=768) openMobRpane();
   switchMode('update', true);
   document.getElementById('u-cat').value=e.cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(e.id);
   document.getElementById('u-song').value=e.id;
-  document.getElementById('u-rank').value=String(e.rankIdx);
-  showNoteSection(id);
-  document.getElementById('rpane-body').scrollTop=0;
+  syncUpdateNote();
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 function removeNewEntry(id){
   simNewEntries=simNewEntries.filter(e=>e.id!==id);
-  simDirty=true;
+  markDirty();
   if(editingNewId===id){
     editingNewId=null;
     document.getElementById('btn-add-entry').textContent='+ 追加';
@@ -1970,12 +1876,13 @@ function removeNewEntry(id){
 // Sim: update existing (multiple)
 // ============================================================
 function applyRankChange(cat,entryId,newRankIdx){
+  if(!Number.isInteger(newRankIdx)||newRankIdx<0||newRankIdx>10)return;
   // simNewEntry の場合は直接更新
   const newEntry=simNewEntries.find(e=>e.id===entryId);
   if(newEntry){
     const fs=(FLARE_TABLE[newEntry.level]||[])[newRankIdx]||0;
     simNewEntries=simNewEntries.map(e=>e.id===entryId?{...e,rankIdx:newRankIdx,fs}:e);
-    simDirty=true;
+    markDirty();
     return;
   }
   const old=skillData[cat].find(e=>e.id===entryId);
@@ -1983,19 +1890,20 @@ function applyRankChange(cat,entryId,newRankIdx){
   if(newRankIdx===old.rankIdx){
     // FS変動なし → simUpdateEntriesから除去してソート維持
     simUpdateEntries=simUpdateEntries.filter(u=>!(u.entryId===entryId&&u.cat===cat));
-    simDirty=true;
+    markDirty();
     return;
   }
   const existing=simUpdateEntries.findIndex(u=>u.entryId===entryId&&u.cat===cat);
   if(existing>=0)simUpdateEntries[existing]={...simUpdateEntries[existing],newRankIdx};
-  else simUpdateEntries.push({id:`sim_upd_${simCounter++}`,cat,entryId,newRankIdx});
-  simDirty=true;
+  else simUpdateEntries.push({id:newEntryId('sim_upd'),cat,entryId,newRankIdx});
+  markDirty();
 }
 function addUpdateEntry(){
   const newRankIdx=parseInt(document.getElementById('u-rank').value);
-  if(bulkMode && bulkSelectedEntries.size>0){
+  if(!Number.isInteger(newRankIdx))return;
+  if(bulkMode){
+    if(bulkSelectedEntries.size===0)return;
     bulkSelectedEntries.forEach(({cat,id})=>applyRankChange(cat,id,newRankIdx));
-    bulkSelectedEntries.clear();
     render();
     return;
   }
@@ -2003,14 +1911,23 @@ function addUpdateEntry(){
   const entryId=document.getElementById('u-song').value;
   applyRankChange(cat,entryId,newRankIdx);
   render();
+  syncUpdateNote();
 }
 // ============================================================
 // Sim: bulk rank change (一括選択モード)
 // ============================================================
 function toggleBulkMode(){
+  if(!bulkMode&&simMode!=='update')switchMode('update');
   bulkMode=!bulkMode;
   if(!bulkMode) bulkSelectedEntries.clear();
+  else closeMobRpane();
   render();
+  syncUpdateNote();
+}
+function changeBulkRank(){
+  if(!bulkMode||saveInFlight)return;
+  document.getElementById('u-rank').value=document.getElementById('bulk-rank').value;
+  addUpdateEntry();
 }
 function toggleBulkSelect(cat,id){
   const key=cat+'::'+id;
@@ -2019,30 +1936,49 @@ function toggleBulkSelect(cat,id){
   render();
 }
 function updateBulkUI(){
+  document.body.classList.toggle('is-bulk',bulkMode);
+  document.getElementById('main').classList.toggle('bulk-selection-mode',bulkMode);
+  document.getElementById('bulk-toolbar').hidden=!bulkMode;
   const btn=document.getElementById('btn-bulk-toggle');
   if(btn){
     btn.classList.toggle('on',bulkMode);
-    btn.textContent=bulkMode?'✕ 一括選択を終了':'☑ 一括選択モード';
+    btn.setAttribute('aria-pressed',String(bulkMode));
+    btn.textContent=bulkMode?'✕ 一括編集を終了':'☑ 一括編集';
   }
   const sel=document.getElementById('u-song');
-  if(bulkMode && bulkSelectedEntries.size>0){
+  const rank=document.getElementById('u-rank');
+  if(bulkMode){
     sel.innerHTML=`<option>(${bulkSelectedEntries.size}曲選択済み)</option>`;
     sel.disabled=true;
+    const data=buildSimData();
+    const ranks=new Set([...bulkSelectedEntries.values()].map(({cat,id})=>data[cat].find(e=>e.id===id)?.rankIdx).filter(value=>value!==undefined));
+    rank.value=ranks.size===1?String([...ranks][0]):'';
+    rank.disabled=bulkSelectedEntries.size===0;
+    const floatingRank=document.getElementById('bulk-rank');
+    floatingRank.value=rank.value;floatingRank.disabled=rank.disabled||saveInFlight;
+    document.getElementById('bulk-count').textContent=bulkSelectedEntries.size+'曲';
+    const {before,after}=comparisonContext(),base=grandTotal(before),total=grandTotal(after);
+    document.getElementById('bulk-total').textContent=`TOTAL ${base.toLocaleString()} → ${total.toLocaleString()}（${dStr(total-base)}）`;
+    document.getElementById('note-section').style.display='none';
+    currentNoteId=null;
   } else {
     sel.disabled=false;
+    rank.disabled=!sel.value;
   }
+  document.getElementById('btn-delete-entry').disabled=bulkMode||!sel.value;
 }
 function editUpdateEntry(id){
   const u=simUpdateEntries.find(u=>u.id===id);if(!u)return;
   document.getElementById('u-cat').value=u.cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(u.entryId);
   document.getElementById('u-song').value=u.entryId;
-  document.getElementById('u-rank').value=String(u.newRankIdx);
-  document.getElementById('rpane-body').scrollTop=0;
+  syncUpdateNote();
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 function removeUpdateEntry(id){
   simUpdateEntries=simUpdateEntries.filter(u=>u.id!==id);
-  simDirty=true;
+  markDirty();
   render();
 }
 
@@ -2050,18 +1986,21 @@ function removeUpdateEntry(id){
 // Sim: delete entries
 // ============================================================
 function deleteSelectedEntry(){
+  if(bulkMode)return;
   const cat=document.getElementById('u-cat').value;
   const entryId=document.getElementById('u-song').value;
   if(!entryId)return;
+  if(simNewEntries.some(e=>e.id===entryId)){removeNewEntry(entryId);syncUpdateNote();return;}
   if(simDeleteEntries.some(d=>d.entryId===entryId&&d.cat===cat))return;
   simUpdateEntries=simUpdateEntries.filter(u=>!(u.entryId===entryId&&u.cat===cat));
-  simDeleteEntries.push({id:`sim_del_${simCounter++}`,cat,entryId});
-  simDirty=true;
+  simDeleteEntries.push({id:newEntryId('sim_del'),cat,entryId});
+  markDirty();
   render();
+  syncUpdateNote();
 }
 function removeDeleteEntry(id){
   simDeleteEntries=simDeleteEntries.filter(d=>d.id!==id);
-  render();
+  markDirty();render();
 }
 function renderDeleteList(){
   const el=document.getElementById('delete-entries-list');
@@ -2073,7 +2012,7 @@ function renderDeleteList(){
     return`<div class="sim-pending-item">
       <span class="spi-name" title="${name}">${name}</span>
       <span class="spi-info" style="color:#804040">削除</span>
-      <button class="spi-btn del" onclick="removeDeleteEntry('${esc(d.id)}')" title="取消">✕</button>
+      <button class="spi-btn del" onclick="removeDeleteEntry(${jsArg(d.id)})" title="取消">✕</button>
     </div>`;
   }).join('');
 }
@@ -2081,21 +2020,17 @@ function renderDeleteList(){
 // ============================================================
 // Target skill
 // ============================================================
-const TARGET_PRESET_ROWS=[
-  [{label:'NEP',val:60000},{label:'NEP+',val:63750},{label:'NEP++',val:67500},{label:'NEP+++',val:71250}],
-  [{label:'SUN',val:75000},{label:'SUN+',val:78750},{label:'SUN++',val:82500},{label:'SUN+++',val:86250}],
-  [{label:'WORLD',val:90000},{label:'91000',val:91000},{label:'92000',val:92000},{label:'93000',val:93000}],
-];
 function initTargetPresets(){
-  const el=document.getElementById('target-presets');
-  if(!el)return;
-  el.innerHTML=TARGET_PRESET_ROWS.map(row=>
-    `<div class="target-presets-row">${row.map(p=>
-      `<button class="target-preset" id="tp-${p.val}" onclick="setTarget(${p.val})">${p.label}</button>`
-    ).join('')}</div>`
-  ).join('');
+  const boundaries=new Map(RANK_THRESHOLDS.map(rank=>[rank.min,rank]));
+  const values=new Set([...boundaries.keys(),...Array.from({length:94},(_,i)=>(i+1)*1000)]);
+  document.getElementById('target-presets').innerHTML='<option value="">目標なし</option>'+[...values].sort((a,b)=>b-a).map(value=>{
+    const rank=boundaries.get(value);
+    const label=rank?rank.name.split('/').pop()+rank.sub+' ('+value.toLocaleString()+')':value.toLocaleString();
+    return '<option value="'+value+'">'+label+'</option>';
+  }).join('');
 }
 function setTarget(val){
+  if(targetSkill!==val)markDirty();
   targetSkill=val;
   document.getElementById('target-val').value=val;
   render();
@@ -2104,25 +2039,28 @@ function onTargetInput(){
   const el=document.getElementById('target-val');
   let v=parseInt(el.value);
   if(!isNaN(v)&&v>94000){v=94000;el.value=94000;}
-  targetSkill=isNaN(v)?null:v;
+  v=isNaN(v)?null:Math.max(0,v);
+  if(targetSkill!==v)markDirty();
+  targetSkill=v;
   render();
 }
 function clearTarget(){
+  if(targetSkill!==null)markDirty();
   targetSkill=null;
   document.getElementById('target-val').value='';
   render();
 }
 const RANK_COLORS = {
-  'NONE':        s => `hsl(240,15%,${38+s*8}%)`,
-  '水星/MERCURY': s => `hsl(210,${30+s*15}%,${48+s*10}%)`,
-  '金星/VENUS':   s => `hsl(45,${55+s*18}%,${44+s*10}%)`,
-  '地球/EARTH':   s => `hsl(140,${45+s*18}%,${36+s*10}%)`,
-  '火星/MARS':    s => `hsl(0,${58+s*18}%,${40+s*10}%)`,
-  '木星/JUPITER': s => `hsl(280,${48+s*18}%,${38+s*10}%)`,
-  '土星/SATURN':  s => `hsl(220,${38+s*18}%,${40+s*10}%)`,
-  '天王星/URANUS': s => `hsl(180,${58+s*18}%,${38+s*10}%)`,
-  '海王星/NEPTUNE':s => `hsl(230,${58+s*18}%,${38+s*10}%)`,
-  '太陽/SUN':     s => `hsl(${28-s*6},${68+s*18}%,${46+s*10}%)`,
+  'NONE':        s => `hsl(240,15%,${64-s*4}%)`,
+  '水星/MERCURY': s => `hsl(210,${30+s*15}%,${74-s*6}%)`,
+  '金星/VENUS':   s => `hsl(45,${Math.min(95,55+s*18)}%,${72-s*6}%)`,
+  '地球/EARTH':   s => `hsl(140,${Math.min(95,45+s*18)}%,${70-s*6}%)`,
+  '火星/MARS':    s => `hsl(0,${Math.min(95,58+s*18)}%,${72-s*6}%)`,
+  '木星/JUPITER': s => `hsl(280,${Math.min(95,48+s*18)}%,${74-s*6}%)`,
+  '土星/SATURN':  s => `hsl(220,${Math.min(95,38+s*18)}%,${74-s*6}%)`,
+  '天王星/URANUS': s => `hsl(180,${Math.min(95,58+s*18)}%,${72-s*6}%)`,
+  '海王星/NEPTUNE':s => `hsl(230,${Math.min(95,58+s*18)}%,${74-s*6}%)`,
+  '太陽/SUN':     s => `hsl(${28-s*6},${Math.min(95,68+s*18)}%,${72-s*6}%)`,
 };
 const SUB_IDX = {'':0,'+':1,'++':2,'+++':3};
 function getTargetRankStyle(val){
@@ -2142,14 +2080,10 @@ function getTargetRankStyle(val){
   }
   const fn=RANK_COLORS[rank.name]||(()=>'#c8a840');
   const col=fn(s);
-  const rankCol=fn(Math.max(0,s-1));
-  return {valStyle:`color:${col}`,headerValStyle:`color:${col}`,rankStyle:`color:${rankCol}`,glow:''};
+  return {valStyle:`color:${col}`,headerValStyle:`color:${col}`,rankStyle:`color:${col}`,glow:''};
 }
 function renderTarget(){
-  TARGET_PRESET_ROWS.flat().forEach(p=>{
-    const el=document.getElementById(`tp-${p.val}`);
-    if(el)el.classList.toggle('active',targetSkill===p.val);
-  });
+  document.getElementById('target-presets').value=targetSkill??'';
   const disp=document.getElementById('target-display');
   if(!disp)return;
   if(!targetSkill){ disp.style.display='none'; disp.style.boxShadow=''; return; }
@@ -2162,8 +2096,8 @@ function renderTarget(){
   disp.style.boxShadow=rs.glow||'';
   disp.innerHTML=`
     <div class="td-lbl">目標 FLARE SKILL</div>
-    <div class="td-val" style="${rs.valStyle}">${targetSkill.toLocaleString()}</div>
-    <div class="td-rank" style="${rs.rankStyle}">${fmtRank(tRank)}</div>
+    <div class="td-val rank-colored" data-skill="${targetSkill}" style="${rs.valStyle}">${targetSkill.toLocaleString()}</div>
+    <div class="td-rank rank-colored" data-skill="${targetSkill}" style="${rs.rankStyle}">${fmtRank(tRank)}</div>
     <div class="td-diff" style="color:${diff<=0?'#48d898':'#505068'}">${diff<=0?'✓ 達成':'あと '+diff.toLocaleString()}</div>`;
 }
 
@@ -2174,6 +2108,10 @@ function getNote(entryId){
   const ce=candidateEntries.find(e=>e.id===entryId); return ce?.note||'';
 }
 function showNoteSection(entryId){
+  if(currentNoteId!==entryId){
+    document.getElementById('note-section').open=false;
+    document.getElementById('cand-note-section').open=false;
+  }
   currentNoteId=entryId;
   const note=getNote(entryId);
   if(simMode==='candidate'){
@@ -2189,19 +2127,26 @@ function showNoteSection(entryId){
   }
 }
 function onNoteInput(el){
-  if(currentNoteId) noteEdits[currentNoteId]=el.value;
+  if(currentNoteId&&getNote(currentNoteId)!==el.value){noteEdits[currentNoteId]=el.value;markDirty();}
   const n=el.value.length;
-  const ccId=el.id==='cand-note-area'?'cand-note-count':'note-count';
-  const cc=document.getElementById(ccId);
-  if(cc){ cc.textContent=n+'/140'; cc.className='comment-count'+(n>=140?' full':n>=120?' near':''); }
-  // pos色の更新（renderせず直接DOM操作）
-  document.querySelectorAll(`table.st tr[onclick*="'${CSS.escape(currentNoteId)}'"] td.pos`).forEach(td=>{
-    td.classList.toggle('has-note',!!el.value);
+  const cc=document.getElementById(el.id==='cand-note-area'?'cand-note-count':'note-count');
+  if(cc){cc.textContent=n+'/140';cc.className='comment-count'+(n>=140?' full':n>=120?' near':'');}
+  document.querySelectorAll('tr[data-entry-id]').forEach(row=>{
+    if(row.dataset.entryId===currentNoteId)row.querySelector('td.pos')?.classList.toggle('has-note',!!el.value);
   });
 }
+
 function syncUpdateNote(){
+  if(bulkMode){updateBulkUI();return;}
   const entryId=document.getElementById('u-song').value;
-  if(entryId) showNoteSection(entryId);
+  document.getElementById('u-rank').disabled=!entryId;
+  document.getElementById('btn-delete-entry').disabled=!entryId;
+  if(entryId){
+    const cat=document.getElementById('u-cat').value;
+    const entry=buildSimData()[cat].find(e=>e.id===entryId);
+    if(entry)document.getElementById('u-rank').value=String(entry.rankIdx);
+    showNoteSection(entryId);
+  }
   else { document.getElementById('note-section').style.display='none'; currentNoteId=null; }
 }
 
@@ -2209,29 +2154,18 @@ function selectRowForUpdate(cat, entryId){
   if(window.innerWidth<=768) openMobRpane();
   switchMode('update');
   document.getElementById('u-cat').value=cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(entryId);
   document.getElementById('u-song').value=entryId;
-  const entry=skillData[cat].find(e=>e.id===entryId);
-  if(entry) document.getElementById('u-rank').value=String(entry.rankIdx);
-  showNoteSection(entryId);
-  document.getElementById('rpane-body').scrollTop=0;
+  syncUpdateNote();
+  document.getElementById('u-rank').focus({preventScroll:true});
+  document.getElementById('u-rank').scrollIntoView?.({block:'center'});
 }
 
-function resetSim(){
-  simNewEntries=[];simUpdateEntries=[];simDeleteEntries=[];editingNewId=null;simDirty=false;
-  if(!CATS.some(c=>skillData[c].length>0)){ sessionStyleLocked=false; renderStyleUI(); }
-  simComment=''; noteEdits={}; currentNoteId=null;
-  const ca=document.getElementById('sim-comment-area');
-  if(ca){ca.value=''; onCommentInput(ca);}
-  document.getElementById('note-section').style.display='none';
-  document.getElementById('cand-note-section').style.display='none';
-  document.getElementById('btn-add-entry').textContent='+ 追加';
-  document.getElementById('btn-add-entry').classList.remove('editing');
-  render();
-}
+function resetSim(){resetToCheckpoint();}
 function toggleSimColors(val){ showSimColors=val; render(); }
 function toggleSimOut(hide){ showSimOut=!hide; render(); }
 function onCommentInput(el){
+  if(simComment!==el.value)markDirty();
   simComment=el.value;
   const n=simComment.length;
   const cc=document.getElementById('comment-count');
@@ -2251,8 +2185,9 @@ async function fetchParentChain(startUuid){
     try{
       const r=await supabaseClient.from('skill_data').select('data,updated_at').eq('uuid',cursor).single();
       if(!r.data)break;
-      chain.push({uuid:cursor,data:r.data.data,updated_at:r.data.updated_at});
-      cursor=r.data.data && r.data.data._parentUuid;
+      const checked=validatedStoredRecord(r.data.data);
+      chain.push({uuid:cursor,data:checked,updated_at:r.data.updated_at});
+      cursor=checked._parentUuid;
     }catch(e){break;}
   }
   return chain;
@@ -2260,19 +2195,6 @@ async function fetchParentChain(startUuid){
 function defaultSimTitle(){
   const d=new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-function openSaveParentModal(){
-  const hasParent=!!currentUUID;
-  const el=document.getElementById('save-modal-parent-short');
-  if(el) el.textContent=simTitle||((currentUUID||'').slice(0,8)+'…');
-  document.getElementById('save-modal-parent-row').style.display=hasParent?'':'none';
-  document.getElementById('save-modal-parent-btn').style.display=hasParent?'':'none';
-  document.getElementById('save-modal-independent-btn').textContent=hasParent?'独立して保存':'保存';
-  document.getElementById('save-modal-title').value=simTitle||defaultSimTitle();
-  document.getElementById('save-parent-modal').classList.add('on');
-}
-function closeSaveParentModal(){
-  document.getElementById('save-parent-modal').classList.remove('on');
 }
 function toggleParentAchList(){
   parentAchOpen=!parentAchOpen;
@@ -2283,69 +2205,31 @@ function toggleParentAchList(){
 }
 function renderParentSection(){
   const sec=document.getElementById('parent-section');
-  if(!sec) return;
-  if(!parentChain.length){ sec.style.display='none'; return; }
-  sec.style.display='';
-  const currentData={CLASSIC:skillData.CLASSIC,WHITE:skillData.WHITE,GOLD:skillData.GOLD,_recordType:currentRecordType};
-  const currTotal=grandTotal(currentData);
-  document.getElementById('parent-count').textContent=parentChain.length;
-  const immediate=parentChain[0].data||{};
-  let currentDelta='';
-  if(currentRecordType==='actual'&&recordTypeOf(immediate)==='simulation'){
-    // 実績は計画完成値(S)ではなく、SIM作成前の基準(A)との差を表示する。
-    const baseline=parentChain[1]&&parentChain[1].data;
-    if(baseline){
-      const d=currTotal-grandTotal({CLASSIC:baseline.CLASSIC||[],WHITE:baseline.WHITE||[],GOLD:baseline.GOLD||[]});
-      currentDelta=` 実績 ${d>=0?'+':''}${d.toLocaleString()}`;
-    }
-  } else {
-    const d=currTotal-grandTotal({CLASSIC:immediate.CLASSIC||[],WHITE:immediate.WHITE||[],GOLD:immediate.GOLD||[]});
-    const label=currentRecordType==='simulation'?'計画':'前回比';
-    currentDelta=` ${label} ${d>=0?'+':''}${d.toLocaleString()}`;
-  }
-  document.getElementById('parent-curr').textContent='現: '+currTotal.toLocaleString()+currentDelta;
-  // Tree items
-  const treeHtml=parentChain.map((p,i)=>{
-    const pd=p.data||{};
-    const older=parentChain[i+1]&&parentChain[i+1].data;
-    let deltaHtml='';
-    if(older){
-      const pTotal=grandTotal({CLASSIC:pd.CLASSIC||[],WHITE:pd.WHITE||[],GOLD:pd.GOLD||[]});
-      const olderTotal=grandTotal({CLASSIC:older.CLASSIC||[],WHITE:older.WHITE||[],GOLD:older.GOLD||[]});
-      const dTot=pTotal-olderTotal;
-      const deltaLabel=recordTypeOf(pd)==='simulation'?'計画':'前回比';
-      const cls=dTot>0?'pos':dTot<0?'neg':'zer';
-      deltaHtml=`<span class="parent-delta ${cls}" title="この版と直前の版との差分">${deltaLabel} ${dTot>=0?'+':''}${dTot.toLocaleString()}</span>`;
-    }
-    const branch=(i===parentChain.length-1)?'└':'├';
-    const shortUuid=p.uuid.slice(0,8)+'…';
-    const label=pd._title||shortUuid;
-    const comment=pd._comment||'';
-    const excerpt=comment?'"'+comment.slice(0,24)+(comment.length>24?'…':'')+'"':'';
-    return `<div class="parent-tree-item">`+
-      `<span class="tree-branch">${branch}</span>`+
-      `<span class="tree-level">[${i+1}]</span>`+
-      `<a class="parent-link" href="?id=${encodeURIComponent(p.uuid)}" target="_blank" rel="noopener" title="${esc(p.uuid)}">${esc(label)}</a>`+
-      `<span class="parent-comm" title="${esc(comment)}">${esc(excerpt)}</span>`+
-      deltaHtml+
-      `</div>`;
+  if(!sec)return;
+  const versions=visibleVersions();
+  sec.style.display=versions.length?'':'none';
+  document.getElementById('parent-count').textContent=versions.length;
+  document.getElementById('parent-curr').textContent='';
+  document.getElementById('parent-tree').innerHTML=versions.map((version,i)=>{
+    const title=version.data._title||'',label=i===0?'原本':'修正後'+(versions.length>2?' '+i:'');
+    const total=grandTotal(version.data);
+    const previous=i>0?grandTotal(versions[i-1].data):null;
+    const delta=previous===null?'':`<span class="parent-delta ${dCls(total-previous)}">${dStr(total-previous)}</span>`;
+    const name=version.uuid?`<a class="parent-link" href="?id=${encodeURIComponent(version.uuid)}" target="_blank" rel="noopener" title="${esc(title||'計画')}">${label}</a>`:`<span class="parent-link">${label}</span>`;
+    return `<div class="parent-tree-item" data-current="${version.current}" data-draft="${version.draft}"><span class="tree-level">${i+1}</span>${name}<span class="parent-version-total">${total.toLocaleString()}</span>${delta}${version.draft?'<span class="parent-version-state">未保存</span>':version.current?'<span class="parent-version-state">表示中</span>':''}</div>`;
   }).join('');
-  document.getElementById('parent-tree').innerHTML=treeHtml;
-  // 計画達成状況: 直近親 [1] のみを対象
+  // Achievement comparison still uses the directly preceding saved plan.
   const closest=parentChain[0];
+  if(!closest){document.getElementById('parent-achievement').innerHTML='';return;}
   const cbase={CLASSIC:closest.data.CLASSIC||[],WHITE:closest.data.WHITE||[],GOLD:closest.data.GOLD||[]};
-  const baseline=parentChain[1]&&parentChain[1].data;
+  const baseline=actualBaselineForPlan(closest.data);
   const plans=[];
   for(const cat of CATS){
-    for(const e of (cbase[cat]||[])){
-      if(e._sim==='new'||e._sim==='mod'){
-        plans.push({...e,cat});
-      }
-    }
+    for(const e of plannedEntriesFor(closest.data,cat))plans.push({...e,cat});
   }
   const achEl=document.getElementById('parent-achievement');
   if(plans.length===0){
-    achEl.innerHTML='<div class="parent-ach-empty">直近親 [1] に計画エントリなし</div>';
+    achEl.innerHTML='';
     return;
   }
   const results=plans.map(p=>{
@@ -2386,31 +2270,56 @@ const candOpen = { classic: false, white: false, gold: false };
 function toggleMobRpane() {
   document.getElementById('right').classList.contains('mob-open') ? closeMobRpane() : openMobRpane();
 }
+function syncEditorActions(){
+  const right=document.getElementById('right');
+  if(window.innerWidth>768)right.classList.remove('mob-open');
+  const open=window.innerWidth<=768&&right.classList.contains('mob-open');
+  const destination=document.getElementById(open?'editor-actions-slot':'mobile-actions-home');
+  const actions=document.getElementById('mobile-actions');
+  if(actions.parentElement!==destination)destination.appendChild(actions);
+  document.body.classList.toggle('is-editor-open',open);
+  document.getElementById('mob-overlay').classList.toggle('on',open);
+  const button=document.getElementById('mob-fab');
+  button.classList.toggle('active',open);
+  button.setAttribute('aria-expanded',String(open));
+  button.setAttribute('aria-label',open?'編集パネルを閉じる':'編集パネルを開く');
+  button.textContent=open?'閉じる':'編集';
+  document.body.style.overflow=open?'hidden':'';
+}
 function openMobRpane() {
+  if(window.innerWidth>768)return;
   document.getElementById('right').classList.add('mob-open');
-  document.getElementById('mob-overlay').classList.add('on');
-  document.getElementById('mob-fab').classList.add('active');
-  document.body.style.overflow = 'hidden';
+  adjustBottomUI();
 }
 function closeMobRpane() {
   document.getElementById('right').classList.remove('mob-open');
-  document.getElementById('mob-overlay').classList.remove('on');
-  document.getElementById('mob-fab').classList.remove('active');
-  document.body.style.overflow = '';
+  adjustBottomUI();
 }
 // Adjust FAB/footer bottom for browser UI (Chrome tab bar, etc.)
 function adjustBottomUI(){
-  if(window.innerWidth>768) return;
+  syncEditorActions();
+  if(window.innerWidth>768){
+    document.documentElement.style.removeProperty('--editor-viewport-height');
+    document.documentElement.style.removeProperty('--editor-viewport-top');
+    return;
+  }
   const vvh=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  document.documentElement.style.setProperty('--editor-viewport-height',vvh+'px');
+  document.documentElement.style.setProperty('--editor-viewport-top',(window.visualViewport?.offsetTop||0)+'px');
   const wh=window.innerHeight;
   const extra=Math.max(0,wh-vvh); // height consumed by browser bottom UI
   const base=24+extra;
-  const fab=document.getElementById('mob-fab');
-  if(fab) fab.style.bottom=base+'px';
+  const controls=document.getElementById('mobile-actions');
+  if(controls)controls.style.bottom=document.getElementById('right').classList.contains('mob-open')?'':base+'px';
+  document.getElementById('bulk-toolbar').style.bottom=base+'px';
   const footer=document.getElementById('mob-footer');
-  if(footer) footer.style.height=(80+extra)+'px';
+  if(footer) footer.style.height=(100+extra)+'px';
+
 }
-if(window.visualViewport) window.visualViewport.addEventListener('resize',adjustBottomUI);
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',adjustBottomUI);
+  window.visualViewport.addEventListener('scroll',adjustBottomUI);
+}
 window.addEventListener('resize',adjustBottomUI);
 
 function toggleCat(cat) {
@@ -2435,6 +2344,7 @@ function switchMode(m, fromEdit=false){
   if(m!=='update' && bulkMode){
     bulkMode=false; bulkSelectedEntries.clear();
     CATS.forEach(renderTable);
+    updateBulkUI();
   }
   simMode=m;
   document.getElementById('modeBtn-new').classList.toggle('on',m==='new');
@@ -2467,9 +2377,10 @@ function addCandidateEntry(){
   const rankIdx=parseInt(document.getElementById('c-rank').value);
   const tier=document.getElementById('c-tier').value;
   const fs=(FLARE_TABLE[level]||[])[rankIdx]||0;
-  if(editingCandId===null && candidateEntries.filter(e=>e.cat===cat).length>=30){
+  if(candidateEntries.filter(e=>e.cat===cat&&e.id!==editingCandId).length>=30){
     alert(`候補曲は${cat}カテゴリ最大30曲です`); return;
   }
+  markDirty();sessionStyleLocked=true;renderStyleUI();
   if(editingCandId!==null){
     const idx=candidateEntries.findIndex(e=>e.id===editingCandId);
     if(idx>=0)candidateEntries[idx]={...candidateEntries[idx],cat,name,diff,style,level,rankIdx,fs,tier};
@@ -2477,8 +2388,8 @@ function addCandidateEntry(){
     document.getElementById('btn-add-cand').textContent='+ 候補に追加';
     document.getElementById('btn-add-cand').classList.remove('editing');
   } else {
-    const newId=`cand_${simCounter++}`;
-    candidateEntries.push({id:newId,cat,name,diff,style,level,rankIdx,fs,tier});
+    const newId=newEntryId('cand');
+    candidateEntries.push({id:newId,cat,name,diff,style,level,rankIdx,fs,tier,date:'0000-00-00'});
     candOpen[cat.toLowerCase()]=true; // auto-expand on mobile
     render();
     showNoteSection(newId);
@@ -2488,6 +2399,7 @@ function addCandidateEntry(){
 }
 function editCandidateEntry(id){
   const e=candidateEntries.find(e=>e.id===id);if(!e)return;
+  if(window.innerWidth<=768)openMobRpane();
   switchMode('candidate', true);
   editingCandId=id;
   document.getElementById('c-cat').value=e.cat;
@@ -2502,6 +2414,7 @@ function editCandidateEntry(id){
   document.getElementById('rpane-body').scrollTop=0;
 }
 function removeCandidateEntry(id){
+  markDirty();
   candidateEntries=candidateEntries.filter(e=>e.id!==id);
   if(editingCandId===id){
     editingCandId=null;
@@ -2521,13 +2434,13 @@ function renderCandidates(){
       .sort((a,b)=>['SOON','MID','LONG'].indexOf(a.tier)-['SOON','MID','LONG'].indexOf(b.tier));
     sec.style.display=catCands.length?'':'none';
     sec.classList.toggle('cand-open',!!candOpen[catL]);
-    if(headEl) headEl.innerHTML=`<span>CANDIDATES <span style="color:#404070">(${catCands.length})</span></span><span class="cand-toggle-icon"></span>`;
+    if(headEl) headEl.innerHTML=`<span>練習候補 <span style="color:#404070">(${catCands.length})</span></span><span class="cand-toggle-icon"></span>`;
     tbody.innerHTML=catCands.map(e=>{
       const hasNote=!!(noteEdits[e.id]!==undefined?noteEdits[e.id]:e.note);
-      return `<tr class="row-clickable" onclick="editCandidateEntry('${esc(e.id)}')">
+      return `<tr class="row-clickable" onclick="editCandidateEntry(${jsArg(e.id)})" tabindex="0" role="button" data-entry-id="${esc(e.id)}" aria-label="${esc(e.name)}を編集">
         <td class="pos${hasNote?' has-note':''}">●</td>
         <td class="sname" title="${esc(e.name)}">${esc(e.name)}</td>
-        <td><span class="tier-badge tier-${esc(e.tier)}">${esc(e.tier)}</span></td>
+        <td><span class="tier-badge tier-${esc(e.tier)}">${tierLabel(e.tier)}</span></td>
         <td>${diffSpan(e.diff,e.style)}</td>
         <td class="lv">${e.level}</td>
         <td>${rb(e.rankIdx)}</td>
@@ -2536,32 +2449,54 @@ function renderCandidates(){
     }).join('');
   }
 }
-function refreshUpdateSongs(){
+function refreshUpdateSongs(selectedId){
   const cat=document.getElementById('u-cat').value;
   const sel=document.getElementById('u-song');
-  const prev=sel.value;
+  const prev=selectedId??sel.value;
   const simNewIds=new Set(simNewEntries.map(e=>e.id));
-  sel.innerHTML=top30(buildSimData()[cat]).map(e=>
+  const entries=buildSimData()[cat];
+  const songs=top30(entries);
+  const selected=entries.find(e=>e.id===prev);
+  if(selected&&!songs.some(e=>e.id===prev))songs.push(selected);
+  sel.innerHTML=songs.map(e=>
     `<option value="${esc(e.id)}">${simNewIds.has(e.id)?'[NEW] ':''}[Lv${e.level} ${RANK_NAMES[e.rankIdx]}] ${esc(e.name)}</option>`
   ).join('');
-  if(prev) sel.value=prev;
+  if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+  else sel.selectedIndex=sel.options.length?0:-1;
 }
 // ============================================================
-// UUID Modal
+// Share Modal
 // ============================================================
-function showModal(uuid){
-  const url=location.origin+location.pathname+'?id='+uuid;
-  document.getElementById('modal-url-text').textContent=url;
+let sharePreviewRequest=0;
+async function showModal(uuid){
+  if(!parseSharedUuid(uuid))return;
+  const request=++sharePreviewRequest;
+  document.getElementById('modal-url-text').textContent=location.origin+location.pathname+'?id='+encodeURIComponent(uuid);
   document.getElementById('copy-feedback').textContent='';
-  document.getElementById('uuid-modal').classList.add('on');
+  const image=document.getElementById('share-preview-image'),status=document.getElementById('share-preview-status');
+  const preview=document.getElementById('share-preview'),retry=document.getElementById('share-preview-retry');
+  image.hidden=true;image.removeAttribute('src');status.hidden=false;status.textContent='画像を作成中…';retry.hidden=true;
+  preview.setAttribute('aria-busy','true');document.getElementById('btn-image-modal').disabled=true;
+  openDialog('uuid-modal');
+  document.querySelector('#uuid-modal .btn-copy').focus();
+  try{
+    const url=await getSkillImage(1);
+    if(request!==sharePreviewRequest||!document.getElementById('uuid-modal').classList.contains('on'))return;
+    image.src=url;image.hidden=false;status.hidden=true;
+  }catch(error){
+    if(request!==sharePreviewRequest||!document.getElementById('uuid-modal').classList.contains('on'))return;
+    status.textContent='画像を作成できませんでした';retry.hidden=false;
+  }finally{
+    if(request===sharePreviewRequest){preview.setAttribute('aria-busy','false');document.getElementById('btn-image-modal').disabled=false;}
+  }
 }
-function closeModal(){ document.getElementById('uuid-modal').classList.remove('on'); }
+function closeModal(){sharePreviewRequest++;closeDialog('uuid-modal');}
 function shareOnX(){
   const url=document.getElementById('modal-url-text').textContent;
   const comment=simComment.trim();
   const allEntries=[...CATS.flatMap(c=>skillData[c]),...simNewEntries];
   const style=allEntries.length>0?(allEntries[0].style||'SP'):'SP';
-  const baseVal=grandTotal(skillData);
+  const baseVal=grandTotal(comparisonContext().before);
   const simVal=grandTotal(buildSimData());
   const diff=simVal-baseVal;
   const diffStr=(diff>=0?'+':'')+diff.toLocaleString();
@@ -2638,12 +2573,11 @@ function normalizeCloneColors(root){
     props.forEach(([camel,kebab])=>{ el.style.setProperty(kebab,norm(cs[camel]),'important'); });
   });
 }
-async function saveAsImage(){
-  const btn=document.getElementById('btn-image-modal');
-  if(btn){btn.textContent='...'; btn.disabled=true;}
+async function renderSkillImage(scale=3){
   const origZoom=document.body.style.zoom;
+  const imageClones=[];
   try{
-    const opts={backgroundColor:'#08080f',scale:3,useCORS:true,logging:false};
+    const opts={backgroundColor:'#08080f',scale,useCORS:true,logging:false};
 
     // body zoom を一時リセット（html2canvas のレイアウト計算がズームの影響を受けるため）
     document.body.style.zoom='1';
@@ -2652,6 +2586,11 @@ async function saveAsImage(){
     const CENTER_W=950;
     const centerOrig=document.getElementById('center');
     const centerClone=centerOrig.cloneNode(true);
+    centerClone.querySelectorAll('tbody').forEach(body=>body.querySelectorAll('tr').forEach((row,index)=>{
+      row.classList.remove('bulk-selected');
+      const checkbox=row.querySelector('td.bulk-chk');
+      if(checkbox){checkbox.textContent=index+1;checkbox.classList.remove('bulk-chk');}
+    }));
     centerClone.querySelectorAll('.cat-head').forEach(el=>el.style.position='static');
     centerClone.querySelectorAll('th').forEach(el=>el.style.position='static');
     centerClone.querySelectorAll('tr.sim-out').forEach(el=>el.style.display='none');
@@ -2663,7 +2602,7 @@ async function saveAsImage(){
     });
     centerClone.querySelectorAll('.cand-section').forEach(el=>el.classList.add('cand-open'));
     centerClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${CENTER_W}px;display:flex;flex-direction:row;background:#08080f;flex-shrink:0;`;
-    document.body.appendChild(centerClone);
+    imageClones.push(centerClone);document.body.appendChild(centerClone);
 
     // -- Right pane clone: 編集ブロック非表示・統計情報等フル表示 --
     const rpaneOrig=document.getElementById('rpane-body');
@@ -2685,15 +2624,14 @@ async function saveAsImage(){
     // コメントが空なら comment-section ごと非表示
     const clonedCommentSection=rpaneClone.querySelector('#sim-comment-section');
     if(clonedCommentSection&&!simComment.trim()) clonedCommentSection.style.display='none';
-    // target-display: -webkit-background-clip:text はhtml2canvas非対応なのでsolidカラーに差し替え
-    // WORLD虹色: -webkit-background-clip:text はhtml2canvas非対応 → canvas描画でimg差し替え
-    if(targetSkill){
-      const _lv=targetSkill>=94000?4:targetSkill>=93000?3:targetSkill>=92000?2:targetSkill>=91000?1:0;
-      const _glows=[[4,0.35],[9,0.52],[13,0.65],[18,0.78],[24,0.90]];
-      const [_sz,_op]=_glows[_lv];
-      rpaneClone.querySelectorAll('#target-display .td-val,#target-display .td-rank').forEach(el=>{
+    // WORLDの虹色をcanvas画像に置き換え、目標値と変更前後の数値に反映
+    rpaneClone.querySelectorAll('.rank-colored').forEach(el=>{
         if(!(el.style.cssText||'').includes('text-fill-color')) return;
-        const isVal=el.classList.contains('td-val');
+        const value=Number(el.dataset.skill);
+        const _lv=value>=94000?4:value>=93000?3:value>=92000?2:value>=91000?1:0;
+        const _glows=[[4,0.35],[9,0.52],[13,0.65],[18,0.78],[24,0.90]];
+        const [_sz,_op]=_glows[_lv];
+        const isVal=el.classList.contains('td-val')||el.classList.contains('sr-total-value');
         const fontSize=isVal?26:13;
         const text=el.textContent;
         const c=document.createElement('canvas');
@@ -2716,14 +2654,13 @@ async function saveAsImage(){
         ctx.fillStyle=g; ctx.textBaseline='top'; ctx.fillText(text,pad+2,pad+2);
         const img=document.createElement('img');
         img.src=c.toDataURL();
-        img.style.cssText=`height:${th+pad*2}px;display:inline-block;vertical-align:middle;margin:${-pad}px 0;`;
+        img.style.cssText=`height:${th+pad*2}px;display:inline-block;vertical-align:middle;margin:${-pad}px ${el.classList.contains('sr-total-value')?-pad:0}px;`;
         el.style.cssText='display:inline-block;';
         el.innerHTML=''; el.appendChild(img);
       });
-    }
     const RPANE_W=360;
     rpaneClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${RPANE_W}px;background:#07070d;padding:12px;overflow:visible;`;
-    document.body.appendChild(rpaneClone);
+    imageClones.push(rpaneClone);document.body.appendChild(rpaneClone);
 
     // -- Header clone: UUIDを末尾に追記・SP/DPトグル→バッジ --
     const headerOrig=document.getElementById('header');
@@ -2737,22 +2674,31 @@ async function saveAsImage(){
     if(cloneUUID) cloneUUID.style.display='none';
     const HEADER_W=CENTER_W+RPANE_W;
     headerClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${HEADER_W}px;display:flex;align-items:center;background:linear-gradient(180deg,#0e0e20 0%,#090910 100%);padding:10px 20px;gap:18px;`;
-    document.body.appendChild(headerClone);
+    imageClones.push(headerClone);document.body.appendChild(headerClone);
+
+    const legendClone=document.createElement('div');
+    legendClone.className='score-legend export-legend';
+    legendClone.innerHTML=legendHtml();
+    legendClone.style.cssText=`position:fixed;left:-9999px;top:0;width:${HEADER_W}px;display:flex;gap:16px;flex-wrap:wrap;padding:8px 16px;background:#08080f;color:#a4aebb;font-size:10px;`;
+    imageClones.push(legendClone);document.body.appendChild(legendClone);
 
     // html2canvas未対応の色関数（color-mix()等）を正規化
     normalizeCloneColors(headerClone);
     normalizeCloneColors(centerClone);
     normalizeCloneColors(rpaneClone);
+    normalizeCloneColors(legendClone);
 
-    const [hc,cc,rc]=await Promise.all([
+    const [hc,cc,rc,lc]=await Promise.all([
       html2canvas(headerClone,opts),
       html2canvas(centerClone,opts),
       html2canvas(rpaneClone,opts),
+      html2canvas(legendClone,opts),
     ]);
 
     document.body.removeChild(headerClone);
     document.body.removeChild(centerClone);
     document.body.removeChild(rpaneClone);
+    document.body.removeChild(legendClone);
     document.body.style.zoom=origZoom;
 
     // header全幅 + center/right横並び
@@ -2760,29 +2706,54 @@ async function saveAsImage(){
     const bodyH=Math.max(cc.height,rc.height);
     const combined=document.createElement('canvas');
     combined.width=Math.max(hc.width,bodyW);
-    combined.height=hc.height+bodyH;
+    combined.height=hc.height+bodyH+lc.height;
     const ctx=combined.getContext('2d');
     ctx.fillStyle='#08080f';
     ctx.fillRect(0,0,combined.width,combined.height);
     ctx.drawImage(hc,0,0,combined.width,hc.height);
     ctx.drawImage(cc,0,hc.height);
     ctx.drawImage(rc,cc.width,hc.height);
+    ctx.drawImage(lc,0,hc.height+bodyH,combined.width,lc.height);
 
-    const a=document.createElement('a');
-    a.download=`flare-skill-${new Date().toISOString().slice(0,10)}.png`;
-    a.href=combined.toDataURL('image/png');
-    a.click();
-  }catch(e){
-    document.body.style.zoom=origZoom;
-    alert('画像化失敗: '+e.message);
+    return combined.toDataURL('image/png');
+  }finally{
+    imageClones.forEach(el=>el.remove());document.body.style.zoom=origZoom;
   }
-  if(btn){btn.textContent='画像としてDL'; btn.disabled=false;}
+}
+
+let imageRenderQueue=Promise.resolve();
+const imageCaches={preview:null,download:null};
+function imageStateKey(){
+  const {exported_at,...data}=backupData();
+  return JSON.stringify({data,showSimColors,showSimOut,style:sessionStyle,parents:parentChain.map(p=>p.uuid)});
+}
+async function getSkillImage(scale=3){
+  const slot=scale===1?'preview':'download',key=imageStateKey();
+  if(imageCaches[slot]?.key===key)return imageCaches[slot].promise;
+  const entry={key,promise:null};
+  entry.promise=imageRenderQueue.then(()=>{
+    if(imageStateKey()!==key)throw new Error('計画が変更されました');
+    return renderSkillImage(scale);
+  }).catch(error=>{if(imageCaches[slot]===entry)imageCaches[slot]=null;throw error;});
+  imageRenderQueue=entry.promise.then(()=>{},()=>{});
+  imageCaches[slot]=entry;
+  return entry.promise;
+}
+async function saveAsImage(){
+  const button=document.getElementById('btn-image-modal');
+  button.textContent='作成中…';button.disabled=true;
+  try{
+    const url=await getSkillImage(3),link=document.createElement('a');
+    link.download='flare-skill-'+defaultSimTitle()+'.png';link.href=url;link.click();
+  }catch(error){alert('画像化失敗: '+error.message);}
+  finally{button.textContent='画像を保存';button.disabled=false;}
 }
 
 // ============================================================
 // Supabase
 // ============================================================
 let supabaseClient=null,currentUUID=null;
+let saveInFlight=false,importInFlight=false,loadSequence=0;
 function parseSharedUuid(value){
   const raw=(value||'').trim();
   if(!raw)return '';
@@ -2792,22 +2763,66 @@ function parseSharedUuid(value){
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)?uuid:null;
 }
 function closeActualImportModal(){
-  document.getElementById('actual-import-modal').classList.remove('on');
+  if(importInFlight)return;
+  pendingActualImport=null;closeDialog('actual-import-modal');
 }
-function receiveActualImport(data,source,origin,suggestedParentUuid){
-  pendingActualImport=JSON.parse(JSON.stringify(data));
-  pendingActualParent=null;
-  pendingImportSource=source;
-  pendingImportOrigin=origin;
-  document.getElementById('actual-import-title').value=defaultSimTitle()+' 実データ';
-  document.getElementById('actual-import-parent').value=suggestedParentUuid||'';
-  document.getElementById('actual-import-status').textContent='親を指定すると、実データの新規曲を省略名の計画曲へ紐づけられます。';
+function suggestedImportTarget(total){
+  if(total<90000)return getNextRank(total)?.min??null;
+  const next=(Math.floor(total/1000)+1)*1000;
+  return next<=94000?next:null;
+}
+function useImportTargetSuggestion(){
+  if(importInFlight)return;
+  const suggestion=document.getElementById('actual-import-target-suggestion');
+  if(!suggestion.hidden)document.getElementById('actual-import-target').value=suggestion.dataset.value;
+}
+function readImportTarget(){
+  const input=document.getElementById('actual-import-target');
+  if(input.value===''&&!input.validity.badInput)return null;
+  const value=Number(input.value);
+  if(!Number.isInteger(value)||value<1||value>94000||input.validity.badInput){
+    document.getElementById('actual-import-status').textContent='目標は1〜94,000の整数で入力してください。';
+    input.focus();return undefined;
+  }
+  return value;
+}
+async function receiveActualImport(data,source,origin,suggestedParentUuid){
+  if(importInFlight)return;
+  let validated;
+  try{validated=validateSkillData(data);}catch(error){setStatus('取り込み失敗: '+error.message,true);return;}
+  if(!CATS.some(c=>validated[c].length)){setStatus('取り込む曲がありません',true);return;}
+  pendingActualImport=validated;pendingActualParent=null;
+  pendingImportSource=source;pendingImportOrigin=origin;
+  document.getElementById('actual-import-title').value=recordTitle(validated);
+  document.getElementById('actual-import-parent').value='';
+  document.getElementById('actual-import-target').value='';
+  const targetSuggestion=suggestedImportTarget(grandTotal(validated));
+  const suggestion=document.getElementById('actual-import-target-suggestion');
+  suggestion.hidden=targetSuggestion===null;
+  suggestion.dataset.value=targetSuggestion??'';
+  suggestion.textContent=targetSuggestion===null?'':`候補：${targetSuggestion.toLocaleString()}（${fmtRank(getRank(targetSuggestion))}）`;
+  document.getElementById('actual-import-options').open=false;
+  const count=CATS.reduce((n,c)=>n+validated[c].length,0);
+  document.getElementById('actual-import-summary').textContent=(detectStyleFromData(validated)||'SP')+' · '+count+'譜面 · '+grandTotal(validated).toLocaleString()+' FS';
+  document.getElementById('actual-import-status').textContent='';
   document.getElementById('actual-import-mappings').innerHTML='';
   const btn=document.getElementById('actual-import-next');
-  btn.textContent='親を確認して次へ';
-  btn.onclick=prepareActualImport;
-  document.getElementById('actual-import-modal').classList.add('on');
+  btn.disabled=true;btn.textContent='読み込み中…';btn.onclick=prepareActualImport;
+  const select=document.getElementById('actual-import-plan');
+  select.innerHTML='<option value="">比較しない</option>';select.disabled=true;
+  document.getElementById('actual-import-plan-row').hidden=true;
+  openDialog('actual-import-modal');
+  const suggested=parseSharedUuid(suggestedParentUuid||'')||'';
+  const choices=await savedComparisons(detectStyleFromData(validated)||'SP',suggested);
+  if(pendingActualImport!==validated)return;
+  const plans=choices.filter(x=>x.recordType==='simulation');
+  const previous=choices.find(x=>x.uuid===suggested&&x.recordType==='actual');
+  select.innerHTML='<option value="">比較しない</option>'+plans.map(x=>`<option value="${esc(x.uuid)}">${esc(x.title)}</option>`).join('')+(previous?`<option value="${esc(previous.uuid)}">前回の実績 · ${esc(previous.title)}</option>`:'')+'<option value="manual">URL・計画IDを指定</option>';
+  select.value=(plans.find(x=>x.uuid===suggested)||plans[0]||previous)?.uuid||'';
+  select.disabled=false;document.getElementById('actual-import-plan-row').hidden=false;
+  selectImportComparison();btn.disabled=false;
 }
+
 function mappingScore(actual,plan){
   return (actual.diff===plan.diff?0:10000)+(actual.style===plan.style?0:3000)+
     Math.abs((actual.level||0)-(plan.level||0))*300+
@@ -2821,68 +2836,88 @@ function renderActualMappingRows(parent){
     const actualEntries=pendingActualImport[cat]||[];
     const parentIds=new Set(parentEntries.map(entryKey));
     const exactActualIds=new Set(actualEntries.map(entryKey));
-    const planned=parentEntries.filter(e=>e._sim==='new'&&!exactActualIds.has(entryKey(e)));
+    const planned=plannedEntriesFor(parent,cat).filter(e=>e._sim==='new'&&!exactActualIds.has(entryKey(e)));
     const unmatched=actualEntries.filter(e=>!parentIds.has(entryKey(e)));
     for(const actual of unmatched){
       const options=[...planned].sort((a,b)=>mappingScore(actual,a)-mappingScore(actual,b));
       rows.push({cat,actual,options});
     }
   }
-  if(!rows.length){
-    document.getElementById('actual-import-mappings').innerHTML='<div class="parent-ach-empty">紐づけが必要な新規曲はありません</div>';
-    return;
+  if(!rows.some(row=>row.options.length)){
+    document.getElementById('actual-import-mappings').innerHTML='';
+    return false;
   }
   document.getElementById('actual-import-mappings').innerHTML=
-    '<div style="font-size:11px;color:var(--tp-text-2);margin:10px 0 6px;">実データの新規曲ごとに、対応する省略登録曲を選択してください。該当しない場合は「新規フレアとして扱う」のまま保存します。</div>'+
-    rows.map((r,i)=>`<div style="display:grid;grid-template-columns:minmax(180px,1fr) minmax(220px,1fr);gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--tp-border-2);">
+    '<div style="font-size:12px;margin:10px 0">省略名で登録した曲があれば選択。なければそのまま取り込めます。</div>'+
+    rows.map((r,i)=>`<div class="actual-mapping-row">
       <div style="font-size:11px;"><strong>${esc(r.actual.name)}</strong><br><span style="color:var(--tp-text-3);">${r.cat} · ${getDiffDisplay(r.actual.diff,r.actual.style)} · Lv${r.actual.level} · ${RANK_NAMES[r.actual.rankIdx]}</span></div>
       <select class="actual-mapping-select" data-actual-id="${esc(entryKey(r.actual))}" style="background:var(--tp-bg-1);color:var(--tp-text-1);border:1px solid var(--tp-border-1);padding:6px;">
-        <option value="">新規フレアとして扱う</option>
+        <option value="">対応なし</option>
         ${r.options.map(p=>`<option value="${esc(entryKey(p))}">${esc(p.name)} · ${getDiffDisplay(p.diff,p.style)} · Lv${p.level} · ${RANK_NAMES[p.rankIdx]}</option>`).join('')}
       </select>
     </div>`).join('');
+  return true;
 }
 async function prepareActualImport(){
-  if(!pendingActualImport)return;
+  if(!pendingActualImport||importInFlight||document.getElementById('actual-import-next').disabled)return;
+  if(readImportTarget()===undefined)return;
+  const importData=pendingActualImport;
   const raw=document.getElementById('actual-import-parent').value;
   const parentUuid=parseSharedUuid(raw);
-  if(parentUuid===null){document.getElementById('actual-import-status').textContent='親UUIDまたは共有URLの形式が正しくありません。';return;}
+  if(parentUuid===null){document.getElementById('actual-import-status').textContent='比較する計画のURLを確認してください。';return;}
   if(!parentUuid){pendingActualParent=null;await finalizeActualImport();return;}
   if(!supabaseClient){document.getElementById('actual-import-status').textContent='保存設定を読み込めませんでした。';return;}
-  document.getElementById('actual-import-status').textContent='親データを確認中...';
-  const{data,error}=await supabaseClient.from('skill_data').select('data').eq('uuid',parentUuid).single();
-  if(error||!data){document.getElementById('actual-import-status').textContent='指定された親データが見つかりません。';return;}
+  document.getElementById('actual-import-status').textContent='比較するデータを確認中…';
+  let data,error;
+  try{({data,error}=await supabaseClient.from('skill_data').select('data').eq('uuid',parentUuid).single());}catch(err){error=err;}
+  if(pendingActualImport!==importData||parseSharedUuid(document.getElementById('actual-import-parent').value)!==parentUuid)return;
+  if(error||!data){document.getElementById('actual-import-status').textContent='比較するデータが見つかりません。';return;}
+  try{validateSkillData(data.data);if(detectStyleFromData(data.data)!==detectStyleFromData(pendingActualImport))throw new Error('SP / DP が異なります');}catch(err){document.getElementById('actual-import-status').textContent=err.message;return;}
   pendingActualParent={uuid:parentUuid,data:data.data||{}};
-  renderActualMappingRows(pendingActualParent.data);
-  document.getElementById('actual-import-status').textContent='接続先: '+(pendingActualParent.data._title||parentUuid.slice(0,8)+'…');
+  if(!renderActualMappingRows(pendingActualParent.data)){await finalizeActualImport();return;}
+  document.getElementById('actual-import-status').textContent='比較元: '+(pendingActualParent.data._title||'計画');
   const btn=document.getElementById('actual-import-next');
-  btn.textContent='実データを保存';
+  btn.textContent='比較して取り込む';
   btn.onclick=finalizeActualImport;
 }
 async function finalizeActualImport(){
-  if(!pendingActualImport||!supabaseClient)return;
-  const mappings={};
-  const used=new Set();
+  if(!pendingActualImport||!supabaseClient||importInFlight)return;
+  const importTarget=readImportTarget();
+  if(importTarget===undefined)return;
+  // Revalidate if the parent URL changed after mapping was prepared.
+  const wantedParent=parseSharedUuid(document.getElementById('actual-import-parent').value);
+  if(wantedParent===null||wantedParent!==(pendingActualParent?.uuid||'')){await prepareActualImport();return;}
+  const mappings=Object.create(null),used=new Set();
   for(const sel of document.querySelectorAll('.actual-mapping-select')){
     if(!sel.value)continue;
-    if(used.has(sel.value)){document.getElementById('actual-import-status').textContent='同じ計画曲を複数の実データ曲へ紐づけることはできません。';return;}
-    used.add(sel.value);
-    mappings[sel.value]=sel.dataset.actualId;
+    if(used.has(sel.value)){document.getElementById('actual-import-status').textContent='同じ曲は複数回選べません。';return;}
+    used.add(sel.value);mappings[sel.value]=sel.dataset.actualId;
   }
   const saveData=JSON.parse(JSON.stringify(pendingActualImport));
   saveData._recordType='actual';
-  saveData._title=(document.getElementById('actual-import-title').value.trim()||defaultSimTitle()+' 実データ').slice(0,30);
+  saveData._targetSkill=importTarget;
+  saveData._title=(document.getElementById('actual-import-title').value.trim()||recordTitle(pendingActualImport)).slice(0,30);
   if(pendingActualParent)saveData._parentUuid=pendingActualParent.uuid;
   if(Object.keys(mappings).length)saveData._parentMappings=mappings;
-  document.getElementById('actual-import-status').textContent='保存中...';
-  const{data,error}=await supabaseClient.from('skill_data').insert({data:saveData}).select('uuid').single();
-  if(error||!data){document.getElementById('actual-import-status').textContent='保存失敗: '+(error?.message||'不明');return;}
-  if(pendingImportSource&&pendingImportOrigin)pendingImportSource.postMessage({type:'ddr-flare-actual-import-saved',uuid:data.uuid},pendingImportOrigin);
-  location.href=location.pathname+'?id='+encodeURIComponent(data.uuid);
+  const btn=document.getElementById('actual-import-next');
+  importInFlight=true;btn.disabled=true;
+  const inputs=['actual-import-plan','actual-import-title','actual-import-parent','actual-import-target','actual-import-target-suggestion'].map(id=>document.getElementById(id));
+  inputs.forEach(input=>input.disabled=true);
+  document.getElementById('actual-import-status').textContent='取り込み中…';
+  try{
+    const{data,error}=await supabaseClient.from('skill_data').insert({data:saveData}).select('uuid').single();
+    if(error||!data)throw new Error(error?.message||'保存できませんでした');
+    if(pendingImportSource&&pendingImportOrigin)pendingImportSource.postMessage({type:'ddr-flare-actual-import-saved',uuid:data.uuid},pendingImportOrigin);
+    closeDialog('actual-import-modal');pendingActualImport=null;
+    await loadFromSupabase(data.uuid);
+  }catch(error){document.getElementById('actual-import-status').textContent='取り込み失敗: '+error.message;}
+  finally{importInFlight=false;btn.disabled=false;inputs.forEach(input=>input.disabled=false);}
 }
+
 window.addEventListener('message',ev=>{
   if(!ev.data||ev.data.type!=='ddr-flare-actual-import')return;
   if(ev.origin!=='https://p.eagate.573.jp'&&ev.origin!==location.origin)return;
+  if(!window.opener||ev.source!==window.opener)return;
   ev.source?.postMessage({type:'ddr-flare-actual-import-ready'},ev.origin);
   receiveActualImport(ev.data.data,ev.source,ev.origin,ev.data.suggestedParentUuid);
 });
@@ -2892,96 +2927,85 @@ function setStatus(msg,isError=false){
   el.classList.toggle('error',isError);
 }
 function initSupabase(){
-  if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined')return;
-  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  if(isPreview()){supabaseClient=createPreviewClient();return;}
+  if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_ANON_KEY==='undefined'||!window.supabase){setStatus('保存機能を読み込めません。再読み込みしてください。',true);return;}
+  try{supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);}catch(_){setStatus('保存設定を確認してください',true);}
 }
+
 function updateSaveBtnLabel(){
-  const btn=document.getElementById('btn-save');
-  if(!btn)return;
-  btn.textContent='シミュレーション保存';
+  const saved=!simDirty&&!!currentUUID;
+  document.getElementById('btn-save').textContent=saveInFlight?'保存中…':saved?'共有':'保存';
+  document.getElementById('mob-save').textContent=saveInFlight?'保存中':saved?'共有':'保存';
+  ['btn-save','mob-save'].forEach(id=>document.getElementById(id).setAttribute('aria-label',saved?'計画を共有':'計画を保存'));
 }
 function updateActionButtons(){
-  const isEmpty=CATS.every(c=>skillData[c].length===0);
-  ['btn-save'].forEach(id=>{
+  const d=buildSimData();
+  const isEmpty=CATS.every(c=>d[c].length===0);
+  document.getElementById('mob-save').hidden=isEmpty;
+  document.getElementById('bulk-toolbar').inert=saveInFlight;
+  ['btn-save','mob-save'].forEach(id=>{
     const el=document.getElementById(id);
-    if(el){ el.disabled=isEmpty; el.style.opacity=isEmpty?'0.35':''; }
+    if(el){
+      const saved=!simDirty&&!!currentUUID&&!saveInFlight;
+      el.disabled=isEmpty||saveInFlight||(!saved&&!supabaseClient);
+      el.dataset.saved=String(saved);el.style.opacity=el.disabled&&!saved?'0.5':'1';
+    }
   });
 }
+async function saveOrShare(){
+  if(saveInFlight)return;
+  if(!simDirty&&currentUUID)return showModal(currentUUID);
+  return saveToSupabase();
+}
 async function loadFromSupabase(uuid){
-  if(!supabaseClient){setStatus('⚠ config.js未設定',true);return;}
-  setStatus('loading...');
-  const{data,error}=await supabaseClient.from('skill_data').select('data,updated_at,last_accessed').eq('uuid',uuid).single();
-  if(error||!data){setStatus('⚠ データが見つかりません（URLが誤っているか、保存期限が切れた可能性があります）',true);return;}
-  const loaded=data.data;
-  candidateEntries=loaded._candidates||[];
-  skillData={CLASSIC:loaded.CLASSIC||[],WHITE:loaded.WHITE||[],GOLD:loaded.GOLD||[]};
-  targetSkill=loaded._targetSkill??null;
-  const tEl=document.getElementById('target-val');
-  if(tEl) tEl.value=targetSkill!=null?targetSkill:'';
-  simComment=loaded._comment||'';
-  simTitle=loaded._title||'';
-  currentRecordType=recordTypeOf(loaded);
-  parentMappings=loaded._parentMappings||{};
-  const ca=document.getElementById('sim-comment-area');
-  if(ca){ca.value=simComment;onCommentInput(ca);}
-  normalizeFsFields(skillData);
-  ensureIds(skillData);
-  const detected=detectStyleFromData(skillData);
-  sessionStyle=detected||'SP'; sessionStyleLocked=!!detected;
-  renderStyleUI();
-  simNewEntries=[];simUpdateEntries=[];currentUUID=uuid;
-  noteEdits={};currentNoteId=null;editingCandId=null;
-  document.getElementById('note-section').style.display='none';
-  const saved=(data.updated_at||'').split('T')[0];
-  const accessed=data.last_accessed?data.last_accessed.split('T')[0]:'';
-  document.getElementById('import-status').textContent=`保存:${saved}　最終アクセス:${accessed}`;
-  updateIdentityDisplay(uuid);
-  document.getElementById('btn-save').style.display='';
-  updateSaveBtnLabel();
-  if(data.last_accessed) checkTTL(data.last_accessed);
-  simDirty=false;
-  // バージョン履歴Simチェーンを最大PARENT_CHAIN_MAX世代辿る
-  parentChain=await fetchParentChain(loaded._parentUuid);
-  refreshUpdateSongs();renderParentSection();render();
-  Promise.resolve(supabaseClient.rpc('touch_last_accessed',{record_uuid:uuid})).catch(()=>{});
+  if(!supabaseClient){setStatus('保存機能を読み込めません',true);return;}
+  if(!parseSharedUuid(uuid)){setStatus('URLを確認してください',true);return;}
+  const seq=++loadSequence;
+  setStatus('読み込み中…');
+  try{
+    const{data,error}=await supabaseClient.from('skill_data').select('data,updated_at,last_accessed').eq('uuid',uuid).single();
+    if(seq!==loadSequence)return;
+    if(error||!data)throw new Error(isPreview()?'このブラウザにデータがありません':'データがありません。URLか保存期限を確認してください');
+    const loaded=data.data;
+    restoreBackup({version:2,uuid,skillData:loaded,candidateEntries:loaded._candidates||[],targetSkill:loaded._targetSkill,comment:loaded._comment,title:loaded._title,recordType:recordTypeOf(loaded),parentMappings:loaded._parentMappings,comparisonBase:loaded._comparisonBase,actualBaseline:loaded._actualBaseline});
+    parentChain=await fetchParentChain(loaded._parentUuid);
+    if(seq!==loadSequence)return;
+    if(!planActualBaseline)planActualBaseline=parentChain.find(p=>recordTypeOf(p.data)==='actual')?.data||savedComparisonBase;
+    simDirty=false;render();rememberRecord(uuid);checkpointEditor();
+    setStatus('保存: '+(data.updated_at||'').split('T')[0]);
+    try{
+      const result=await supabaseClient.rpc('touch_last_accessed',{record_uuid:uuid});
+      if(seq!==loadSequence)return;
+      if(result.error)throw result.error;
+      if(data.last_accessed)checkTTL(data.last_accessed);
+    }catch(_){setStatus('読み込み済み。有効期限の延長に失敗しました',true);}
+  }catch(error){if(seq===loadSequence)setStatus(error.message,true);}
 }
-async function saveToSupabase(useParent){
-  // btn-save から引数なしで呼ばれた場合は常に保存モーダルで名前/保存方法を選択
-  if(useParent===undefined){ openSaveParentModal(); return; }
-  if(!supabaseClient){alert('config.js が読み込まれていません');return;}
-  const titleInput=document.getElementById('save-modal-title');
-  if(titleInput) simTitle=titleInput.value.trim().slice(0,30);
-  const btn=document.getElementById('btn-save');
-  btn.textContent='保存中...';btn.disabled=true;
-  const hasNoteChanges=Object.keys(noteEdits).length>0;
-  const saveData=(hasSimActive()||hasNoteChanges)?buildSimData(true):JSON.parse(JSON.stringify(skillData));
-  const savedCandidates=candidateEntries.map(e=>noteEdits[e.id]!==undefined?{...e,note:noteEdits[e.id]}:e);
-  if(savedCandidates.length>0) saveData._candidates=savedCandidates;
-  if(targetSkill!=null) saveData._targetSkill=targetSkill;
-  if(simComment) saveData._comment=simComment;
-  if(simTitle) saveData._title=simTitle;
-  saveData._recordType='simulation';
-  if(useParent && currentUUID) saveData._parentUuid=currentUUID;
-  const{data,error}=await supabaseClient.from('skill_data')
-    .insert({data:saveData}).select('uuid').single();
-  if(error||!data){alert('保存失敗: '+(error?.message||'不明'));}
-  else{
-    currentUUID=data.uuid;
-    currentRecordType='simulation';
-    history.replaceState(null,'','?id='+data.uuid);
-    document.getElementById('import-status').textContent='✓ saved';
-    updateIdentityDisplay(data.uuid);
-    simDirty=false;
-    // 保存後: 親チェーンを最大PARENT_CHAIN_MAX世代 fetch し直して更新
+
+async function saveToSupabase(useParent=true){
+  if(saveInFlight)return;
+  if(!simDirty&&currentUUID){setStatus('保存済み');return;}
+  if(!supabaseClient){setStatus('保存機能を読み込めません',true);return;}
+  const btn=document.getElementById('btn-save'),main=document.getElementById('main');
+  saveInFlight=true;btn.textContent='保存中…';main.inert=true;
+  document.getElementById('mob-save').textContent='保存中';updateActionButtons();
+  try{
+    const saveData=buildSimData(true);
+    saveData._comparisonBase=JSON.parse(JSON.stringify(skillData));
+    saveData._actualBaseline=JSON.parse(JSON.stringify(comparisonSnapshot(planActualBaseline||skillData)));
+    const title=recordTitle(saveData);
+    saveData._candidates=candidateEntries.map(e=>noteEdits[e.id]!==undefined?{...e,note:noteEdits[e.id]}:e);
+    saveData._targetSkill=targetSkill;saveData._comment=simComment;saveData._title=title;saveData._recordType='simulation';
+    if(useParent&&currentUUID)saveData._parentUuid=currentUUID;
+    const{data,error}=await supabaseClient.from('skill_data').insert({data:saveData}).select('uuid').single();
+    if(error||!data)throw new Error(error?.message||'保存できませんでした');
+    restoreBackup({version:2,uuid:data.uuid,skillData:saveData,candidateEntries:saveData._candidates,targetSkill,comment:simComment,title,recordType:'simulation',comparisonBase:saveData._comparisonBase,actualBaseline:saveData._actualBaseline});
     parentChain=await fetchParentChain(saveData._parentUuid);
-    renderParentSection();
-    if(typeof DISCORD_WEBHOOK_NEWINSERT!=='undefined')
-      fetch(DISCORD_WEBHOOK_NEWINSERT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:`新しいシミュレーションが保存されました\n${location.origin}${location.pathname}?id=${data.uuid}`})}).catch(()=>{});
-    showModal(data.uuid);
-  }
-  btn.disabled=false;
-  updateSaveBtnLabel();
+    simDirty=false;render();rememberRecord(data.uuid);checkpointEditor();setStatus('保存済み');showModal(data.uuid);
+  }catch(error){setStatus('保存失敗: '+error.message,true);}
+  finally{saveInFlight=false;main.inert=false;updateSaveBtnLabel();updateActionButtons();}
 }
+
 
 // ============================================================
 // TTL
@@ -2992,38 +3016,33 @@ function checkTTL(lastAccessed){
   if(daysLeft<=30) showTTLModal(daysLeft);
 }
 function showTTLModal(daysLeft){
-  const msg=daysLeft<=0
-    ?'365日間アクセスがなかったため、このデータは削除対象になっていました。今回のアクセスにより365日間延長されました。JSONダウンロードでバックアップすることをお勧めします。'
-    :`データの有効期限まで残り <strong>${daysLeft}日</strong> です。アクセスにより365日間延長されました。`;
-  document.getElementById('ttl-modal-msg').innerHTML=msg;
-  document.getElementById('ttl-modal').classList.add('on');
+  document.getElementById('ttl-modal-msg').textContent='今回のアクセスで、保存期限を365日延長しました。';
+  openDialog('ttl-modal');
 }
-function closeTTLModal(){ document.getElementById('ttl-modal').classList.remove('on'); }
+
+function closeTTLModal(){ closeDialog('ttl-modal'); }
 function openHelp(){
-  document.getElementById('help-modal').classList.add('on');
-  const el=document.getElementById('bml-code');
-  const src=document.getElementById('bml-source');
-  if(el&&src) el.textContent=src.textContent.trim();
+  document.getElementById('bml-code').textContent=bookmarkletCode();
+  openDialog('help-modal');
 }
-function closeHelp(){ document.getElementById('help-modal').classList.remove('on'); }
+function closeHelp(){closeDialog('help-modal');}
 function copyBookmarklet(btn){
-  const src=document.getElementById('bml-source');
-  if(!src)return;
-  navigator.clipboard.writeText(src.textContent.trim()).then(()=>{
-    btn.textContent='コピーしました！';btn.classList.add('copied');
-    setTimeout(()=>{btn.textContent='コードをコピー';btn.classList.remove('copied');},2000);
-  });
+  const text=bookmarkletCode();
+  const feedback=()=>{btn.textContent='コピーしました';setTimeout(()=>btn.textContent='コードをコピー',2000);};
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(feedback).catch(()=>fallbackCopy(text,feedback));
+  else fallbackCopy(text,feedback);
 }
+
 function setUUIDDisplay(label){
   const mel=document.getElementById('mob-uuid-display');
-  if(mel){ mel.textContent=label||''; mel.style.display=label?'block':'none'; }
+  if(mel){ mel.textContent=label||''; mel.title=label||''; mel.style.display=label?'block':'none'; }
 }
 // ヘッダー/モバイルのUUID表示・ページタイトルを更新（シミュレーション名が設定されていればそちらを優先表示）
 function updateIdentityDisplay(uuid){
-  const label=simTitle||uuid;
+  const label=simTitle||(uuid?'計画':'');
   const hdVal=document.getElementById('hd-uuid-val');
-  if(hdVal) hdVal.textContent=label;
-  document.getElementById('hd-uuid').style.display='';
+  if(hdVal){hdVal.textContent=label;hdVal.title=uuid?'計画ID: '+uuid:'';}
+  document.getElementById('hd-uuid').style.display=uuid?'':'none';
   document.title=simTitle?`${simTitle} | ${DEFAULT_PAGE_TITLE}`:DEFAULT_PAGE_TITLE;
   setUUIDDisplay(label);
 }
@@ -3032,62 +3051,28 @@ function updateIdentityDisplay(uuid){
 // JSON DL / Import
 // ============================================================
 function downloadJSON(){
-  const exportData={
-    version:1,
-    exported_at:new Date().toISOString(),
-    uuid:currentUUID||null,
-    recordType:currentRecordType,
-    parentMappings:JSON.parse(JSON.stringify(parentMappings)),
-    title:simTitle||null,
-    skillData:JSON.parse(JSON.stringify(skillData)),
-    candidateEntries:JSON.parse(JSON.stringify(candidateEntries)),
-    noteEdits:JSON.parse(JSON.stringify(noteEdits)),
-  };
-  const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=`flare-skill-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const blob=new Blob([JSON.stringify(backupData(),null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='flare-skill-'+new Date().toISOString().slice(0,10)+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-function triggerJSONImport(){ document.getElementById('json-file-input').click(); }
+function triggerJSONImport(){document.getElementById('json-file-input').click();}
 function importJSONFile(input){
   const file=input.files[0];if(!file)return;
+  if(file.size>5*1024*1024){setStatus('ファイルは5MB以内にしてください',true);input.value='';return;}
   const reader=new FileReader();
   reader.onload=function(e){
     try{
-      const d=JSON.parse(e.target.result);
-      if(!d.skillData||!d.skillData.CLASSIC)throw new Error('形式が不正です');
-      skillData={CLASSIC:d.skillData.CLASSIC||[],WHITE:d.skillData.WHITE||[],GOLD:d.skillData.GOLD||[]};
-      normalizeFsFields(skillData);
-      ensureIds(skillData);
-      const detected=detectStyleFromData(skillData);
-      sessionStyle=detected||'SP'; sessionStyleLocked=!!detected;
-      renderStyleUI();
-      candidateEntries=d.candidateEntries||[];
-      noteEdits=d.noteEdits||{};
-      simNewEntries=[];simUpdateEntries=[];simDeleteEntries=[];
-      currentNoteId=null;editingCandId=null;editingNewId=null;
-      document.getElementById('note-section').style.display='none';
-      document.getElementById('import-status').textContent=`✓ JSON: ${file.name}`;
-      simTitle=d.title||'';
-      currentRecordType=d.recordType==='actual'?'actual':'simulation';
-      parentMappings=d.parentMappings||{};
-      if(d.uuid){
-        currentUUID=d.uuid;
-        updateIdentityDisplay(d.uuid);
-        if(supabaseClient) document.getElementById('btn-save').style.display='';
-      }
-      simDirty=false;
-      parentChain=[];
-      refreshUpdateSongs();render();
-    }catch(err){
-      setStatus(`✗ ${err.message}`,true);
-    }
+      const d=restoreBackup(JSON.parse(e.target.result));checkpointEditor();
+      setStatus('バックアップを読み込みました。計画を保存するとURLを作れます');
+      if(d.parentUuid&&supabaseClient)fetchParentChain(d.parentUuid).then(chain=>{if(currentUUID===d.uuid){parentChain=chain;render();}});
+    }catch(error){setStatus('読み込み失敗: '+error.message,true);}
     input.value='';
   };
+  reader.onerror=()=>{setStatus('ファイルを読めませんでした',true);input.value='';};
   reader.readAsText(file);
 }
+
 
 // ============================================================
 // Init
@@ -3096,7 +3081,7 @@ function importJSONFile(input){
   [document.getElementById('n-level'),document.getElementById('c-level')].forEach(lv=>{
     for(let v=19;v>=1;v--){const o=document.createElement('option');o.value=v;o.textContent=v;if(v===17)o.selected=true;lv.appendChild(o);}
   });
-  [document.getElementById('n-rank'),document.getElementById('u-rank'),document.getElementById('c-rank')].forEach(sel=>{
+  [document.getElementById('n-rank'),document.getElementById('u-rank'),document.getElementById('c-rank'),document.getElementById('bulk-rank')].forEach(sel=>{
     [...RANK_NAMES].slice(1).reverse().forEach((n,i)=>{
       const o=document.createElement('option');o.value=10-i;o.textContent=n;sel.appendChild(o);
     });
@@ -3105,8 +3090,9 @@ function importJSONFile(input){
   refreshUpdateSongs();render();
   initTargetPresets();
   initSupabase();
+  setupEditorUI();updateActionButtons();checkpointEditor();
   const urlId=new URLSearchParams(location.search).get('id');
-  if(urlId){currentUUID=urlId;loadFromSupabase(urlId);}
+  if(urlId)loadFromSupabase(urlId);
   else if(supabaseClient){document.getElementById('btn-save').style.display='';}
   window.addEventListener('beforeunload',e=>{
     if(simDirty){e.preventDefault();e.returnValue='';}
@@ -3117,6 +3103,5 @@ function goHome(){
   location.href=location.pathname;
 }
 </script>
-<script id="bml-source" type="text/plain">javascript:void(!function(){var e="https://harug5152.github.io/ddr-flareskill-simulator/",t="ddr_flare_uuid",a=[{theme:"theme-classic",name:"CLASSIC"},{theme:"theme-white",name:"WHITE"},{theme:"theme-gold",name:"GOLD"}],r=["BEGINNER","BASIC","DIFFICULT","EXPERT","CHALLENGE"];function l(e){if(!e)return 0;if(e.indexOf("flare_ex")>=0)return 10;var t=e.match(/flare_(\d+)/);return t?parseInt(t[1]):0}for(var n=location.href.indexOf("flare_data_double")>=0?"DP":"SP",i={CLASSIC:[],WHITE:[],GOLD:[]},d=0;d<a.length;d++){var o=a[d],s=document.querySelector("table."+o.theme);if(s)for(var u=s.querySelectorAll("tbody tr.data"),f=0;f<u.length;f++){var c=u[f],m=c.querySelector("td.chart .music-name"),h=m?(m.textContent||"").trim():"";if(h&&!(h.indexOf("Steps to the Star")>=0)){var v=c.querySelector("td.chart .diff");if(v){for(var g="",S=0;S<r.length;S++)if(v.classList.contains(r[S])){g=r[S];break}if(g){var I=v.querySelector(".level"),p=I?(I.textContent||"").match(/Lv\.?(\d+)/i):null,L=p?parseInt(p[1]):1,y=c.querySelector("td.flare-rank img"),C=l(y?y.src:""),E=c.querySelector("td.skill-value"),w=parseInt((E?E.textContent:"0")||"0")||0;i[o.name].push({name:h,diff:g,style:n,level:L,rankIdx:C,fs:w,date:"0000-00-00"})}}}}}if(0!==i.CLASSIC.length+i.WHITE.length+i.GOLD.length){var x=new URL(e).origin,q=window.open(e+"?import=actual","_blank");if(q){var _={type:"ddr-flare-actual-import",data:i,suggestedParentUuid:localStorage.getItem(t)||""},b=setInterval(function(){q.postMessage(_,x)},500);window.addEventListener("message",function e(a){a.origin===x&&a.data&&("ddr-flare-actual-import-ready"===a.data.type?clearInterval(b):"ddr-flare-actual-import-saved"===a.data.type&&a.data.uuid&&(localStorage.setItem(t,a.data.uuid),window.removeEventListener("message",e)))})}else alert("シミュレータ画面を開けませんでした。ポップアップを許可してください。")}else alert("フレアスキルデータが見つかりません。\nフレアスキルページで実行してください。")}())</script>
 </body>
 </html>
