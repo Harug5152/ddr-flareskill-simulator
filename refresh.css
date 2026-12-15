@@ -103,6 +103,8 @@ table.st tr:focus-visible { outline-offset:-2px; }
 .help-section { margin-bottom:18px; }
 .help-section h3 { margin-bottom:6px; }
 .help-section li { margin-bottom:5px; }
+#note-section summary,#cand-note-section summary { color:var(--tp-text-2); font-size:11px; cursor:pointer; padding:5px 0; }
+#note-section[open] summary,#cand-note-section[open] summary { margin-bottom:5px; }
 .bml-copy-box { max-height:80px; }
 @media (min-width:769px) and (max-width:1250px) {
   body { zoom:1; }

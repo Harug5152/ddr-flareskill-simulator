@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-12">
+<link rel="stylesheet" href="refresh.css?v=20261215-14">
 </head>
 <body>
 
@@ -1109,17 +1109,17 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           </select>
         </div>
         <button class="btn-add" id="btn-add-cand" onclick="addCandidateEntry()">+ 候補に追加</button>
-        <div id="cand-note-section" style="display:none">
-          <div class="note-label">曲メモ</div>
+        <details id="cand-note-section" style="display:none">
+          <summary>曲メモ</summary>
           <textarea id="cand-note-area" maxlength="140" placeholder="この曲へのメモ（140字以内）" oninput="onNoteInput(this)"></textarea>
           <div class="comment-count" id="cand-note-count">0/140</div>
-        </div>
+        </details>
       </div>
 
       <!-- Update existing form -->
       <div id="form-update" style="display:none">
         <div class="bulk-toggle-row">
-          <button type="button" id="btn-bulk-toggle" class="btn-bulk-toggle" onclick="toggleBulkMode()">☑ 一括選択モード</button>
+          <button type="button" id="btn-bulk-toggle" class="btn-bulk-toggle" onclick="toggleBulkMode()">☑ 一括編集</button>
         </div>
         <div class="fg"><label for="u-cat">カテゴリ</label>
           <select id="u-cat" onchange="refreshUpdateSongs();syncUpdateNote()">
@@ -1129,15 +1129,14 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           </select>
         </div>
         <div class="fg"><label for="u-song">曲名</label><select id="u-song" onchange="syncUpdateNote()"></select></div>
-        <div class="fg"><label for="u-rank">目標ランク</label><select id="u-rank"></select></div>
-        <div id="note-section" style="display:none">
-          <div class="note-label">曲メモ</div>
+        <div class="fg"><label for="u-rank">目標ランク</label><select id="u-rank" onchange="addUpdateEntry()"><option value="" disabled>ランクを選択</option></select></div>
+        <details id="note-section" style="display:none">
+          <summary>曲メモ</summary>
           <textarea id="note-area" maxlength="140" placeholder="この曲へのメモ（140字以内）" oninput="onNoteInput(this)"></textarea>
           <div class="comment-count" id="note-count">0/140</div>
-        </div>
+        </details>
         <div style="display:flex;gap:6px">
-          <button class="btn-add" style="flex:1;margin-bottom:8px" onclick="addUpdateEntry()">✓ 適用</button>
-          <button class="btn-del" onclick="deleteSelectedEntry()">削除</button>
+          <button class="btn-del" id="btn-delete-entry" onclick="deleteSelectedEntry()">削除</button>
         </div>
       </div>
 
@@ -1196,8 +1195,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
         <li>シミュレーターが開いたら「取り込む」を押してください。</li>
       </ol><p>このページを一度ブックマークしてから、URL欄を編集する方法でも登録できます。</p>
       <div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
-      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を選んで「適用」を押してください。</p></div>
-      <div class="help-section"><h3>曲を追加</h3><p>「曲を追加」でカテゴリ・曲名・難易度・レベル・ランクを入力し、「＋ 追加」を押してください。スマホでは画面下の「編集」から開けます。</p></div>
+      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を変更すると反映されます。</p><p>複数の曲を同じフレアランクに変える場合は、「一括編集」で曲を選び、「目標ランク」を変更してください。</p></div>
+      <div class="help-section"><h3>曲を追加</h3><p>既存のフレア対象とは別に、新規の楽曲として挿入します。</p><p>「曲を追加」で曲情報を入力し、「＋ 追加」を押してください。スマホでは画面下の「編集」から開けます。</p></div>
+      <div class="help-section"><h3>曲を削除</h3><p>表の曲をタップして「削除」を押すと、計算対象から外れます。取り込んだ曲の削除は、削除一覧の「×」で取り消せます。</p></div>
       <div class="help-section"><h3>練習候補</h3><p>シミュレーションの合計値を変えずに、今後のスキル候補を時期別に登録しておけます。</p></div>
       <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLが作成されます。「共有」からURLのコピーや画像保存、Xへの投稿ができます。</p></div>
       <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式ページでブックマークレットを再実行し、取り込み画面の「比較元」で保存済みの計画を選んでください。</p></details>
@@ -1276,9 +1276,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-12"></script>
-<script src="preview.js?v=20261215-12"></script>
-<script src="editor.js?v=20261215-12"></script>
+<script src="bookmarklet.js?v=20261215-14"></script>
+<script src="preview.js?v=20261215-14"></script>
+<script src="editor.js?v=20261215-14"></script>
 <script>
 // ============================================================
 // Constants
@@ -1511,13 +1511,12 @@ function renderTable(cat){
       const beforeEntry=beforeById.get(e.id);
       if(showSimColors&&!beforeEntry)cls='sim-in row-clickable';
       else if(showSimColors&&(beforeEntry.rankIdx!==e.rankIdx||beforeEntry.fs!==e.fs))cls='sim-mod row-clickable';
-      if(bulkMode){
-        bulkChk=true;
-        if(bulkSelectedEntries.has(cat+'::'+e.id)) cls+=' bulk-selected';
-        onclick=`onclick="toggleBulkSelect('${cat}',${jsArg(e.id)})"`;
-      } else {
-        onclick=`onclick="selectRowForUpdate('${cat}',${jsArg(e.id)})"`;
-      }
+      onclick=`onclick="selectRowForUpdate('${cat}',${jsArg(e.id)})"`;
+    }
+    if(bulkMode){
+      bulkChk=true;
+      if(bulkSelectedEntries.has(cat+'::'+e.id)) cls+=' bulk-selected';
+      onclick=`onclick="toggleBulkSelect('${cat}',${jsArg(e.id)})"`;
     }
     if(progress) cls+=' plan-'+progress;
     else if(actualMode&&actualEntry&&(!parentEntry||actualEntry.rankIdx!==parentEntry.rankIdx)) cls+=' actual-change';
@@ -1874,10 +1873,9 @@ function editNewEntry(id){
   if(window.innerWidth<=768) openMobRpane();
   switchMode('update', true);
   document.getElementById('u-cat').value=e.cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(e.id);
   document.getElementById('u-song').value=e.id;
-  document.getElementById('u-rank').value=String(e.rankIdx);
-  showNoteSection(id);
+  syncUpdateNote();
   document.getElementById('rpane-body').scrollTop=0;
 }
 function removeNewEntry(id){
@@ -1895,6 +1893,7 @@ function removeNewEntry(id){
 // Sim: update existing (multiple)
 // ============================================================
 function applyRankChange(cat,entryId,newRankIdx){
+  if(!Number.isInteger(newRankIdx)||newRankIdx<0||newRankIdx>10)return;
   // simNewEntry の場合は直接更新
   const newEntry=simNewEntries.find(e=>e.id===entryId);
   if(newEntry){
@@ -1918,9 +1917,10 @@ function applyRankChange(cat,entryId,newRankIdx){
 }
 function addUpdateEntry(){
   const newRankIdx=parseInt(document.getElementById('u-rank').value);
-  if(bulkMode && bulkSelectedEntries.size>0){
+  if(!Number.isInteger(newRankIdx))return;
+  if(bulkMode){
+    if(bulkSelectedEntries.size===0)return;
     bulkSelectedEntries.forEach(({cat,id})=>applyRankChange(cat,id,newRankIdx));
-    bulkSelectedEntries.clear();
     render();
     return;
   }
@@ -1928,6 +1928,7 @@ function addUpdateEntry(){
   const entryId=document.getElementById('u-song').value;
   applyRankChange(cat,entryId,newRankIdx);
   render();
+  syncUpdateNote();
 }
 // ============================================================
 // Sim: bulk rank change (一括選択モード)
@@ -1936,6 +1937,7 @@ function toggleBulkMode(){
   bulkMode=!bulkMode;
   if(!bulkMode) bulkSelectedEntries.clear();
   render();
+  syncUpdateNote();
 }
 function toggleBulkSelect(cat,id){
   const key=cat+'::'+id;
@@ -1947,22 +1949,31 @@ function updateBulkUI(){
   const btn=document.getElementById('btn-bulk-toggle');
   if(btn){
     btn.classList.toggle('on',bulkMode);
-    btn.textContent=bulkMode?'✕ 一括選択を終了':'☑ 一括選択モード';
+    btn.textContent=bulkMode?'✕ 一括編集を終了':'☑ 一括編集';
   }
   const sel=document.getElementById('u-song');
-  if(bulkMode && bulkSelectedEntries.size>0){
+  const rank=document.getElementById('u-rank');
+  if(bulkMode){
     sel.innerHTML=`<option>(${bulkSelectedEntries.size}曲選択済み)</option>`;
     sel.disabled=true;
+    const data=buildSimData();
+    const ranks=new Set([...bulkSelectedEntries.values()].map(({cat,id})=>data[cat].find(e=>e.id===id)?.rankIdx).filter(value=>value!==undefined));
+    rank.value=ranks.size===1?String([...ranks][0]):'';
+    rank.disabled=bulkSelectedEntries.size===0;
+    document.getElementById('note-section').style.display='none';
+    currentNoteId=null;
   } else {
     sel.disabled=false;
+    rank.disabled=!sel.value;
   }
+  document.getElementById('btn-delete-entry').disabled=bulkMode||!sel.value;
 }
 function editUpdateEntry(id){
   const u=simUpdateEntries.find(u=>u.id===id);if(!u)return;
   document.getElementById('u-cat').value=u.cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(u.entryId);
   document.getElementById('u-song').value=u.entryId;
-  document.getElementById('u-rank').value=String(u.newRankIdx);
+  syncUpdateNote();
   document.getElementById('rpane-body').scrollTop=0;
 }
 function removeUpdateEntry(id){
@@ -1975,15 +1986,17 @@ function removeUpdateEntry(id){
 // Sim: delete entries
 // ============================================================
 function deleteSelectedEntry(){
+  if(bulkMode)return;
   const cat=document.getElementById('u-cat').value;
   const entryId=document.getElementById('u-song').value;
   if(!entryId)return;
-  if(simNewEntries.some(e=>e.id===entryId)){removeNewEntry(entryId);return;}
+  if(simNewEntries.some(e=>e.id===entryId)){removeNewEntry(entryId);syncUpdateNote();return;}
   if(simDeleteEntries.some(d=>d.entryId===entryId&&d.cat===cat))return;
   simUpdateEntries=simUpdateEntries.filter(u=>!(u.entryId===entryId&&u.cat===cat));
   simDeleteEntries.push({id:newEntryId('sim_del'),cat,entryId});
   markDirty();
   render();
+  syncUpdateNote();
 }
 function removeDeleteEntry(id){
   simDeleteEntries=simDeleteEntries.filter(d=>d.id!==id);
@@ -2043,16 +2056,16 @@ function clearTarget(){
   render();
 }
 const RANK_COLORS = {
-  'NONE':        s => `hsl(240,15%,${38+s*8}%)`,
-  '水星/MERCURY': s => `hsl(210,${30+s*15}%,${48+s*10}%)`,
-  '金星/VENUS':   s => `hsl(45,${55+s*18}%,${44+s*10}%)`,
-  '地球/EARTH':   s => `hsl(140,${45+s*18}%,${36+s*10}%)`,
-  '火星/MARS':    s => `hsl(0,${58+s*18}%,${40+s*10}%)`,
-  '木星/JUPITER': s => `hsl(280,${48+s*18}%,${38+s*10}%)`,
-  '土星/SATURN':  s => `hsl(220,${38+s*18}%,${40+s*10}%)`,
-  '天王星/URANUS': s => `hsl(180,${58+s*18}%,${38+s*10}%)`,
-  '海王星/NEPTUNE':s => `hsl(230,${58+s*18}%,${38+s*10}%)`,
-  '太陽/SUN':     s => `hsl(${28-s*6},${68+s*18}%,${46+s*10}%)`,
+  'NONE':        s => `hsl(240,15%,${64-s*4}%)`,
+  '水星/MERCURY': s => `hsl(210,${30+s*15}%,${74-s*6}%)`,
+  '金星/VENUS':   s => `hsl(45,${Math.min(95,55+s*18)}%,${72-s*6}%)`,
+  '地球/EARTH':   s => `hsl(140,${Math.min(95,45+s*18)}%,${70-s*6}%)`,
+  '火星/MARS':    s => `hsl(0,${Math.min(95,58+s*18)}%,${72-s*6}%)`,
+  '木星/JUPITER': s => `hsl(280,${Math.min(95,48+s*18)}%,${74-s*6}%)`,
+  '土星/SATURN':  s => `hsl(220,${Math.min(95,38+s*18)}%,${74-s*6}%)`,
+  '天王星/URANUS': s => `hsl(180,${Math.min(95,58+s*18)}%,${72-s*6}%)`,
+  '海王星/NEPTUNE':s => `hsl(230,${Math.min(95,58+s*18)}%,${74-s*6}%)`,
+  '太陽/SUN':     s => `hsl(${28-s*6},${Math.min(95,68+s*18)}%,${72-s*6}%)`,
 };
 const SUB_IDX = {'':0,'+':1,'++':2,'+++':3};
 function getTargetRankStyle(val){
@@ -2072,8 +2085,7 @@ function getTargetRankStyle(val){
   }
   const fn=RANK_COLORS[rank.name]||(()=>'#c8a840');
   const col=fn(s);
-  const rankCol=fn(Math.max(0,s-1));
-  return {valStyle:`color:${col}`,headerValStyle:`color:${col}`,rankStyle:`color:${rankCol}`,glow:''};
+  return {valStyle:`color:${col}`,headerValStyle:`color:${col}`,rankStyle:`color:${col}`,glow:''};
 }
 function renderTarget(){
   TARGET_PRESET_ROWS.flat().forEach(p=>{
@@ -2104,6 +2116,10 @@ function getNote(entryId){
   const ce=candidateEntries.find(e=>e.id===entryId); return ce?.note||'';
 }
 function showNoteSection(entryId){
+  if(currentNoteId!==entryId){
+    document.getElementById('note-section').open=false;
+    document.getElementById('cand-note-section').open=false;
+  }
   currentNoteId=entryId;
   const note=getNote(entryId);
   if(simMode==='candidate'){
@@ -2129,7 +2145,10 @@ function onNoteInput(el){
 }
 
 function syncUpdateNote(){
+  if(bulkMode){updateBulkUI();return;}
   const entryId=document.getElementById('u-song').value;
+  document.getElementById('u-rank').disabled=!entryId;
+  document.getElementById('btn-delete-entry').disabled=!entryId;
   if(entryId){
     const cat=document.getElementById('u-cat').value;
     const entry=buildSimData()[cat].find(e=>e.id===entryId);
@@ -2143,11 +2162,9 @@ function selectRowForUpdate(cat, entryId){
   if(window.innerWidth<=768) openMobRpane();
   switchMode('update');
   document.getElementById('u-cat').value=cat;
-  refreshUpdateSongs();
+  refreshUpdateSongs(entryId);
   document.getElementById('u-song').value=entryId;
-  const entry=skillData[cat].find(e=>e.id===entryId);
-  if(entry) document.getElementById('u-rank').value=String(entry.rankIdx);
-  showNoteSection(entryId);
+  syncUpdateNote();
   document.getElementById('rpane-body').scrollTop=0;
 }
 
@@ -2417,12 +2434,16 @@ function renderCandidates(){
     }).join('');
   }
 }
-function refreshUpdateSongs(){
+function refreshUpdateSongs(selectedId){
   const cat=document.getElementById('u-cat').value;
   const sel=document.getElementById('u-song');
-  const prev=sel.value;
+  const prev=selectedId??sel.value;
   const simNewIds=new Set(simNewEntries.map(e=>e.id));
-  sel.innerHTML=top30(buildSimData()[cat]).map(e=>
+  const entries=buildSimData()[cat];
+  const songs=top30(entries);
+  const selected=entries.find(e=>e.id===prev);
+  if(selected&&!songs.some(e=>e.id===prev))songs.push(selected);
+  sel.innerHTML=songs.map(e=>
     `<option value="${esc(e.id)}">${simNewIds.has(e.id)?'[NEW] ':''}[Lv${e.level} ${RANK_NAMES[e.rankIdx]}] ${esc(e.name)}</option>`
   ).join('');
   if([...sel.options].some(o=>o.value===prev))sel.value=prev;

@@ -46,6 +46,72 @@ test('apostrophes and hostile IDs stay data in generated click handlers',async t
   assert.equal(a.w.diffSpan('<img src=x onerror=alert(1)>',null),'');
 });
 
+test('reopening a modified song shows its simulated rank and retains its note',async t=>{
+  const a=app(t);await sample(a);
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
+  a.el('note-area').value='練習メモ';a.w.onNoteInput(a.el('note-area'));
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
+  assert.equal(a.el('u-rank').value,'10');
+  assert.equal(a.el('note-area').value,'練習メモ');
+});
+
+test('rank dropdown changes apply immediately and keep optional notes without changing imported scores',async t=>{
+  const a=app(t);await sample(a);
+  const id="I'm so Happy::EXPERT";
+  a.w.selectRowForUpdate('CLASSIC',id);
+  assert.equal(a.el('note-section').tagName,'DETAILS');assert.equal(a.el('note-section').open,false);
+  a.el('note-section').open=true;
+  a.el('note-area').value='EX練習';a.el('note-area').dispatchEvent(new a.w.Event('input'));
+  a.el('u-rank').value='10';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.el('mobile-total-delta').textContent,'+75');
+  assert.equal(a.state().simUpdateEntries[0].newRankIdx,10);
+  assert.equal(a.state().skillData.CLASSIC.find(e=>e.id===id).rankIdx,8);
+  assert.equal(a.el('note-area').value,'EX練習');assert.equal(a.el('note-section').open,true);
+  a.el('u-rank').value='8';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simUpdateEntries.length,0);assert.equal(a.el('mobile-total-delta').textContent,'+0');
+});
+
+test('bulk rank changes apply to selected songs across categories and preserve selection for further edits',async t=>{
+  const a=app(t);await sample(a);a.w.switchMode('update');a.w.toggleBulkMode();
+  assert.equal(a.el('u-rank').disabled,true);assert.equal(a.el('btn-delete-entry').disabled,true);
+  const classic=a.state().skillData.CLASSIC.find(e=>e.rankIdx===8),gold=a.state().skillData.GOLD.find(e=>e.rankIdx===9);
+  a.w.toggleBulkSelect('CLASSIC',classic.id);a.w.toggleBulkSelect('GOLD',gold.id);
+  assert.equal(a.el('u-rank').value,'');assert.equal(a.el('u-rank').disabled,false);
+  assert.equal(a.el('note-section').style.display,'none');
+  a.el('u-rank').value='10';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simUpdateEntries.length,2);assert.ok(a.state().simUpdateEntries.every(e=>e.newRankIdx===10));
+  assert.equal(a.run('bulkSelectedEntries.size'),2);
+  a.el('u-rank').value='9';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simUpdateEntries.length,1);assert.equal(a.state().simUpdateEntries[0].entryId,classic.id);
+  a.w.toggleBulkSelect('CLASSIC',classic.id);a.w.toggleBulkSelect('GOLD',gold.id);
+  const state=a.state();a.el('u-rank').value='10';a.w.addUpdateEntry();assert.deepEqual(a.state(),state);
+  a.w.toggleBulkMode();assert.equal(a.el('u-song').disabled,false);assert.equal(a.el('btn-delete-entry').disabled,false);
+});
+
+test('an edited song outside the top thirty remains selected while its rank changes',async t=>{
+  const a=app(t);await sample(a);add(a);
+  const id="I'm so Happy::EXPERT";
+  a.w.selectRowForUpdate('CLASSIC',id);
+  a.el('u-rank').value='1';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.el('u-song').value,id);
+  assert.equal(a.run('top30(buildSimData().CLASSIC).some(e=>e.id==='+JSON.stringify(id)+')'),false);
+  a.w.selectRowForUpdate('CLASSIC',id);assert.equal(a.el('u-song').value,id);assert.equal(a.el('u-rank').value,'1');
+  a.el('u-rank').value='10';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simUpdateEntries.find(e=>e.entryId===id).newRankIdx,10);
+});
+
+test('new songs are inserted only by the add button and their optional notes stay available',async t=>{
+  const a=app(t);await sample(a);a.w.switchMode('new');
+  a.el('n-rank').value='10';a.el('n-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simNewEntries.length,0);
+  a.el('btn-add-entry').click();const id=a.state().simNewEntries[0].id;
+  a.w.editNewEntry(id);a.el('u-rank').value='9';a.el('u-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simNewEntries.length,1);assert.equal(a.state().simNewEntries[0].rankIdx,9);
+  a.w.switchMode('candidate');a.w.addCandidateEntry();
+  assert.equal(a.el('cand-note-section').tagName,'DETAILS');assert.equal(a.el('cand-note-section').open,false);
+});
+
 test('backup round trip preserves pending additions, updates, deletions, targets, notes and candidates',async t=>{
   const a=app(t);await sample(a);add(a);
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);
@@ -573,6 +639,13 @@ test('before and after totals retain their own rank colors and WORLD survives im
   const a=app(t);await sample(a);
   for(const thresholds of [[60000,63750,67500,71250],[75000,78750,82500,86250]]){
     assert.equal(new Set(thresholds.map(value=>a.w.getTargetRankStyle(value).valStyle)).size,4);
+    for(const value of thresholds)assert.equal(a.w.getTargetRankStyle(value).valStyle,a.w.getTargetRankStyle(value).rankStyle);
+  }
+  const rankColors=a.run('RANK_COLORS');
+  for(const color of Object.values(rankColors)){
+    const lightness=[0,1,2,3].map(sub=>Number(color(sub).match(/,([\d.]+)%\)$/)[1]));
+    assert.ok(lightness.every((value,index)=>index===0||value<lightness[index-1]));
+    assert.ok(lightness[3]>=50);
   }
   const glowSizes=[90000,91000,92000,93000].map(value=>Number(a.w.getTargetRankStyle(value).valStyle.match(/drop-shadow\(0 0 (\d+)px/)[1]));
   assert.ok(glowSizes.every((size,index)=>index===0||size>glowSizes[index-1]));

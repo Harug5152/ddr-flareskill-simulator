@@ -333,6 +333,8 @@ function restoreBackup(input) {
   onCommentInput(document.getElementById('sim-comment-area'));
   document.getElementById('note-section').style.display='none';
   document.getElementById('cand-note-section').style.display='none';
+  document.getElementById('note-section').open=false;
+  document.getElementById('cand-note-section').open=false;
   document.getElementById('btn-add-cand').textContent='+ 候補に追加';
   document.getElementById('btn-add-cand').classList.remove('editing');
   document.getElementById('btn-add-entry').textContent='+ 追加';
