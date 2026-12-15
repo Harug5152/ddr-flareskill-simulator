@@ -398,16 +398,15 @@ test('progress after several plan revisions remains relative to the imported act
   assert.ok(row.classList.contains('plan-achieved'));
 });
 
-test('automatic names use the score total and DP style; saved links can be copied without a dialog',async t=>{
+test('automatic names use the score total and DP style; saved links can be copied from sharing',async t=>{
   const a=app(t);a.w.setSessionStyle('DP');add(a);await a.w.saveToSupabase();
-  a.w.closeModal();
   assert.equal(a.state().title,a.w.defaultSimTitle()+' 1,016 DP');
   let copied='';
   Object.defineProperty(a.w.navigator,'clipboard',{value:{async writeText(value){copied=value;}},configurable:true});
-  const button=a.el('saved-actions').querySelector('button');a.w.copySavedURL(button);
+  a.w.copyModalURL();
   await Promise.resolve();assert.equal(copied,'https://preview.example/?id='+a.state().uuid);
-  assert.equal(button.textContent,'コピー済');
-  assert.equal(a.w.document.querySelector('[role="dialog"].on'),null);
+  assert.equal(a.el('copy-feedback').textContent,'コピーしました');
+  assert.ok(a.el('uuid-modal').classList.contains('on'));
 });
 
 test('saved plans remain comparison candidates after they fall out of recent history',async t=>{
@@ -465,4 +464,58 @@ test('failed image rendering restores page zoom and removes temporary clones',as
   assert.equal(a.w.document.body.style.zoom,'1.25');
   for(const id of ['center','rpane-body','header'])assert.equal(a.w.document.querySelectorAll('#'+id).length,1);
   assert.equal(a.w.document.querySelector('.export-legend'),null);
+});
+
+test('backup menu closes on outside taps and actions but stays open for inside taps',t=>{
+  const a=app(t),menu=a.w.document.querySelector('.more-menu');
+  menu.open=true;menu.querySelector('.more-items').click();assert.equal(menu.open,true);
+  a.el('header').click();assert.equal(menu.open,false);
+  menu.open=true;a.el('header').dispatchEvent(new a.w.Event('pointerdown',{bubbles:true}));assert.equal(menu.open,false);
+  menu.open=true;let opened=0;a.w.triggerJSONImport=()=>{opened++;};
+  menu.querySelector('.more-items button').click();assert.equal(opened,1);assert.equal(menu.open,false);
+  menu.open=true;
+  a.w.document.dispatchEvent(new a.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(menu.open,false);
+});
+
+test('removing a saved plan clears both lists and comparison suggestions, with undo and working URLs',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();a.w.closeModal();
+  const plan=a.state().uuid;
+  a.w.openSavedPlans();
+  const row=[...a.el('saved-plan-list').querySelectorAll('.saved-plan-row')].find(row=>row.dataset.planId===plan);
+  row.querySelector('button').click();
+  assert.equal(a.w.readSavedPlans().some(item=>item.uuid===plan),false);
+  assert.equal(a.w.readRecent().some(item=>item.uuid===plan),false);
+  assert.equal((await a.w.savedComparisons('SP',plan)).some(item=>item.uuid===plan),false);
+  assert.ok(JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'))[plan]);
+  assert.equal(a.el('removed-plan-feedback').hidden,false);
+  a.w.undoRemoveSavedRecord();
+  assert.equal(a.w.readSavedPlans().some(item=>item.uuid===plan),true);
+  assert.equal(a.w.readRecent().some(item=>item.uuid===plan),true);
+  assert.equal(a.el('removed-plan-feedback').hidden,true);
+  a.w.removeSavedRecord(plan);await a.w.loadFromSupabase(plan);
+  assert.equal(a.state().uuid,plan);
+  assert.equal(a.w.readSavedPlans().some(item=>item.uuid===plan),true);
+});
+
+test('plans outside recent history can also be removed from the saved plan list',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();a.w.closeModal();
+  const plan=a.state().uuid;
+  a.w.localStorage.setItem('ddr-preview-recent','[]');a.w.renderRecent();a.w.openSavedPlans();
+  assert.equal(a.el('btn-saved-plans').hidden,false);
+  a.w.removeSavedRecord(plan);
+  assert.equal(a.w.savedRecordEntries().length,0);assert.equal(a.el('btn-saved-plans').hidden,true);
+  assert.match(a.el('saved-plan-list').textContent,/ありません/);
+});
+
+test('organizing saved plans during import clears a removed comparison and Escape closes only the list',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();a.w.closeModal();
+  const plan=a.state().uuid;await a.w.trySample();
+  assert.equal(a.el('actual-import-plan').value,plan);
+  a.w.openSavedPlans();a.w.removeSavedRecord(plan);
+  assert.equal(a.el('actual-import-plan').value,'');assert.equal(a.el('actual-import-parent').value,'');
+  a.w.document.dispatchEvent(new a.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(a.el('saved-plans-modal').classList.contains('on'),false);
+  assert.equal(a.el('actual-import-modal').classList.contains('on'),true);
+  await a.w.prepareActualImport();assert.equal(a.run('parentChain.length'),0);
 });

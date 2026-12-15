@@ -56,7 +56,7 @@ function ddrImportBookmarklet(SIMULATOR_URL) {
 
   var total = result.CLASSIC.length + result.WHITE.length + result.GOLD.length;
   if (total === 0) {
-    alert('フレアスキルデータが見つかりません。\nフレアスキルページで実行してください。');
+    alert('フレアスキルデータが見つかりません。\nDDR公式のフレアスキル対象楽曲ページで実行してください。');
     return;
   }
 

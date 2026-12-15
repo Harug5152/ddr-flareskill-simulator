@@ -22,9 +22,73 @@ function readSavedPlans() {
     return Array.isArray(items)?items.filter(x=>x&&parseSharedUuid(x.uuid)&&typeof x.title==='string'&&x.recordType==='simulation'):[];
   }catch(_){return [];}
 }
+function hiddenRecordIds() {
+  try{
+    const ids=JSON.parse(localStorage.getItem(storageKey('hidden-records'))||'[]');
+    return new Set(Array.isArray(ids)?ids.filter(id=>typeof id==='string'&&parseSharedUuid(id)):[]);
+  }catch(_){return new Set();}
+}
+function savedRecordEntries() {
+  const records=new Map(),hidden=hiddenRecordIds();
+  [...readRecent(),...readSavedPlans()].forEach(item=>records.set(item.uuid,{...records.get(item.uuid),...item}));
+  return [...records.values()].filter(item=>!hidden.has(item.uuid));
+}
+let lastRemovedRecord=null;
+function renderSavedPlans() {
+  const list=document.getElementById('saved-plan-list');
+  if(!list)return;
+  const entries=savedRecordEntries();
+  document.getElementById('btn-saved-plans').hidden=entries.length===0;
+  list.innerHTML=entries.length?entries.map(item=>`<div class="saved-plan-row" data-plan-id="${esc(item.uuid)}">
+    <span class="saved-plan-kind">${item.recordType==='actual'?'実績':'計画'}</span>
+    <a href="?id=${encodeURIComponent(item.uuid)}">${esc(item.title)}</a>
+    <button class="btn-sm saved-plan-delete" onclick="removeSavedRecord(${jsArg(item.uuid)})" aria-label="${esc(item.title)}を一覧から削除">一覧から削除</button>
+  </div>`).join(''):'<p>保存済みの計画はありません</p>';
+  document.getElementById('removed-plan-feedback').hidden=!lastRemovedRecord;
+}
+function openSavedPlans() {
+  renderSavedPlans();document.getElementById('saved-plans-status').textContent='';
+  openDialog('saved-plans-modal');
+}
+function removeSavedRecord(uuid) {
+  const item=savedRecordEntries().find(entry=>entry.uuid===uuid);
+  if(!item)return;
+  const recent=readRecent(),plans=readSavedPlans(),hidden=hiddenRecordIds();
+  try{
+    localStorage.setItem(storageKey('recent'),JSON.stringify(recent.filter(entry=>entry.uuid!==uuid)));
+    localStorage.setItem(storageKey('plans'),JSON.stringify(plans.filter(entry=>entry.uuid!==uuid)));
+    hidden.add(uuid);localStorage.setItem(storageKey('hidden-records'),JSON.stringify([...hidden]));
+    lastRemovedRecord={item,recent:recent.find(entry=>entry.uuid===uuid),plan:plans.find(entry=>entry.uuid===uuid)};
+    const select=document.getElementById('actual-import-plan'),selected=select.value===uuid;
+    [...select.options].filter(option=>option.value===uuid).forEach(option=>option.remove());
+    if(selected){select.value='';selectImportComparison();}
+    renderRecent();
+    if(document.getElementById('saved-plans-modal').classList.contains('on')){
+      (document.querySelector('.saved-plan-delete')||document.querySelector('#saved-plans-modal .btn-close')).focus();
+    }
+  }catch(_){document.getElementById('saved-plans-status').textContent='一覧を更新できませんでした';}
+}
+function undoRemoveSavedRecord() {
+  if(!lastRemovedRecord)return;
+  const removed=lastRemovedRecord,hidden=hiddenRecordIds();
+  try{
+    hidden.delete(removed.item.uuid);localStorage.setItem(storageKey('hidden-records'),JSON.stringify([...hidden]));
+    if(removed.recent)localStorage.setItem(storageKey('recent'),JSON.stringify([removed.recent,...readRecent().filter(x=>x.uuid!==removed.item.uuid)].slice(0,20)));
+    if(removed.plan)localStorage.setItem(storageKey('plans'),JSON.stringify([removed.plan,...readSavedPlans().filter(x=>x.uuid!==removed.item.uuid)]));
+    const select=document.getElementById('actual-import-plan');
+    if(pendingActualImport&&removed.item.style===(detectStyleFromData(pendingActualImport)||'SP')&&![...select.options].some(x=>x.value===removed.item.uuid)){
+      const option=document.createElement('option');option.value=removed.item.uuid;option.textContent=removed.item.title;
+      select.insertBefore(option,[...select.options].find(x=>x.value==='manual')||null);
+    }
+    lastRemovedRecord=null;renderRecent();
+  }catch(_){document.getElementById('saved-plans-status').textContent='一覧を更新できませんでした';}
+}
 function rememberRecord(uuid) {
   if (!parseSharedUuid(uuid)) return;
   try {
+    const hidden=hiddenRecordIds();
+    if(hidden.delete(uuid))localStorage.setItem(storageKey('hidden-records'),JSON.stringify([...hidden]));
+    if(lastRemovedRecord?.item.uuid===uuid)lastRemovedRecord=null;
     const items = [{uuid,title:simTitle||recordTitle(skillData),recordType:currentRecordType,style:sessionStyle},...readRecent().filter(x=>x.uuid!==uuid)].slice(0,20);
     localStorage.setItem(storageKey('recent'),JSON.stringify(items));
     if(currentRecordType==='simulation')localStorage.setItem(storageKey('plans'),JSON.stringify([items[0],...readSavedPlans().filter(x=>x.uuid!==uuid)]));
@@ -33,12 +97,15 @@ function rememberRecord(uuid) {
 }
 function renderRecent() {
   const el=document.getElementById('recent-list');
-  if(el) el.innerHTML=readRecent().slice(0,6).map(x=>`<a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a>`).join('');
+  const hidden=hiddenRecordIds();
+  if(el) el.innerHTML=readRecent().filter(x=>!hidden.has(x.uuid)).slice(0,6).map(x=>`<span class="recent-item"><a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a><button class="recent-remove" onclick="removeSavedRecord(${jsArg(x.uuid)})" aria-label="${esc(x.title)}を一覧から削除">×</button></span>`).join('');
+  renderSavedPlans();
 }
 async function savedComparisons(style,suggestedUuid) {
   const recent=readRecent();
-  const candidates=[...recent,...readSavedPlans().filter(x=>!recent.some(r=>r.uuid===x.uuid))];
-  if(suggestedUuid&&!candidates.some(x=>x.uuid===suggestedUuid))candidates.push({uuid:suggestedUuid,title:'前回の実績'});
+  const excluded=hiddenRecordIds();
+  const candidates=[...recent,...readSavedPlans().filter(x=>!recent.some(r=>r.uuid===x.uuid))].filter(x=>!excluded.has(x.uuid));
+  if(suggestedUuid&&!excluded.has(suggestedUuid)&&!candidates.some(x=>x.uuid===suggestedUuid))candidates.push({uuid:suggestedUuid,title:'前回の実績'});
   const resolved=await Promise.all(candidates.map(async item=>{
     if(['actual','simulation'].includes(item.recordType)&&['SP','DP'].includes(item.style))return item;
     if(!supabaseClient)return null;
@@ -49,13 +116,14 @@ async function savedComparisons(style,suggestedUuid) {
       return {...item,title:record._title||item.title,recordType:recordTypeOf(record),style:detectStyleFromData(record)};
     }catch(_){return null;}
   }));
-  const metadata=new Map(resolved.filter(Boolean).map(item=>[item.uuid,item]));
+  const hidden=hiddenRecordIds();
+  const metadata=new Map(resolved.filter(item=>item&&!hidden.has(item.uuid)).map(item=>[item.uuid,item]));
   try{
     localStorage.setItem(storageKey('recent'),JSON.stringify(readRecent().map(item=>metadata.get(item.uuid)||item)));
     const plans=[...metadata.values()].filter(item=>item.recordType==='simulation');
     localStorage.setItem(storageKey('plans'),JSON.stringify([...plans,...readSavedPlans().filter(item=>!metadata.has(item.uuid))]));
   }catch(_){}
-  return resolved.filter(item=>item&&item.style===style&&(item.recordType==='simulation'||item.uuid===suggestedUuid));
+  return [...metadata.values()].filter(item=>item.style===style&&(item.recordType==='simulation'||item.uuid===suggestedUuid));
 }
 function selectImportComparison() {
   const value=document.getElementById('actual-import-plan').value;
@@ -84,13 +152,6 @@ function updateWorkflow() {
   document.getElementById('workflow-bar').hidden=!hasData;
   document.getElementById('saved-actions').hidden=!currentUUID||simDirty;
   updateSaveBtnLabel();updateActionButtons();
-}
-function copySavedURL(button) {
-  if(!currentUUID)return;
-  const url=location.origin+location.pathname+'?id='+encodeURIComponent(currentUUID);
-  const done=()=>{button.textContent='コピー済';setTimeout(()=>button.textContent='URLコピー',2000);};
-  if(navigator.clipboard)navigator.clipboard.writeText(url).then(done).catch(()=>fallbackCopy(url,done));
-  else fallbackCopy(url,done);
 }
 let savedComparisonBase=null;
 let planActualBaseline=null;
@@ -293,13 +354,26 @@ function closeDialog(id) {
 function setupEditorUI() {
   renderRecent();updateWorkflow();
   document.getElementById('preview-banner').hidden=!isPreview();
-  for(const id of ['help-modal','ttl-modal','actual-import-modal','uuid-modal']){
+  for(const id of ['help-modal','ttl-modal','actual-import-modal','uuid-modal','saved-plans-modal']){
     const modal=document.getElementById(id),title=modal.querySelector('h2');
     modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
     if(title){title.id=id+'-title';modal.setAttribute('aria-labelledby',title.id);}
   }
+  document.addEventListener('pointerdown',event=>{
+    document.querySelectorAll('.more-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
+  },true);
+  document.addEventListener('click',event=>{
+    document.querySelectorAll('.more-menu[open]').forEach(menu=>{
+      if(!menu.contains(event.target)||event.target.closest('.more-items button'))menu.open=false;
+    });
+  });
   document.addEventListener('keydown',event=>{
-    const modal=[...document.querySelectorAll('[role="dialog"].on')].pop();
+    const dialogs=[...document.querySelectorAll('[role="dialog"].on')];
+    const modal=dialogs.find(dialog=>dialog.id==='saved-plans-modal')||dialogs.pop();
+    if(!modal&&event.key==='Escape'){
+      const menu=document.querySelector('.more-menu[open]');
+      if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();return;}
+    }
     if(modal){
       if(event.key==='Escape'){event.preventDefault();closeDialog(modal.id);return;}
       if(event.key==='Tab'){

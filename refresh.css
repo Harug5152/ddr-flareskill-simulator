@@ -28,10 +28,24 @@ button:disabled { cursor:default; opacity:.5; }
 .empty-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
 #recent-list { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; }
 #recent-list a { color:var(--tp-accent); border:1px solid var(--tp-border-1); padding:5px 10px; border-radius:6px; text-decoration:none; }
-.more-menu { position:relative; }
+.recent-item { display:inline-flex; align-items:center; gap:3px; min-width:0; }
+.recent-remove { border:0; background:transparent; color:var(--tp-text-2); cursor:pointer; min-width:30px; min-height:32px; }
+.saved-plans-box { width:min(620px,94vw); max-height:86vh; display:flex; flex-direction:column; }
+#saved-plans-modal { z-index:120; }
+.saved-plans-box p { color:var(--tp-text-2); }
+.comparison-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.comparison-heading label { margin:0; }
+.comparison-heading .btn-sm { min-height:28px; padding:3px 9px; font-size:11px; }
+#saved-plan-list { min-height:0; overflow:auto; margin:8px 0 16px; text-align:left; }
+.saved-plan-row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--tp-border-1); }
+.saved-plan-row a { flex:1; min-width:0; overflow-wrap:anywhere; color:var(--tp-accent); text-decoration:none; }
+.saved-plan-kind { color:var(--tp-text-3); font-size:11px; }
+.saved-plan-delete { flex-shrink:0; }
+#removed-plan-feedback { margin:0 0 12px; font-size:12px; color:var(--tp-text-2); }
+.more-menu { position:relative; margin-left:auto; }
 .more-menu summary { cursor:pointer; list-style:none; color:var(--tp-text-2); padding:6px 12px; border:1px solid var(--tp-border-1); border-radius:7px; white-space:nowrap; }
-.more-menu[open] .more-items { position:absolute; top:100%; right:0; z-index:35; min-width:180px; display:grid; gap:4px; padding:8px; background:var(--tp-bg-1); border:1px solid var(--tp-border-1); border-radius:8px; box-shadow:0 10px 30px #0006; }
-.more-items button { text-align:left; width:100%; }
+.more-menu[open] .more-items { position:absolute; top:100%; right:0; z-index:35; width:max-content; display:grid; gap:4px; padding:8px; background:var(--tp-bg-1); border:1px solid var(--tp-border-1); border-radius:8px; box-shadow:0 10px 30px #0006; }
+.more-items button { text-align:right; white-space:nowrap; width:100%; }
 #import-bar { overflow:visible; }
 .cat-head { padding:10px; }
 table.st td { padding-top:6px; padding-bottom:6px; }

@@ -310,12 +310,12 @@ table.stats-tbl td.sv-dlt.pos { color: #48d898; }
 table.stats-tbl td.sv-dlt.neg { color: #d84848; }
 
 /* ── Modals ── */
-#uuid-modal, #ttl-modal, #help-modal, #actual-import-modal {
+#uuid-modal, #ttl-modal, #help-modal, #actual-import-modal, #saved-plans-modal {
   display: none; position: fixed; inset: 0;
   background: rgba(0,0,0,0.75); z-index: 100;
   align-items: center; justify-content: center;
 }
-#uuid-modal.on, #ttl-modal.on, #help-modal.on, #actual-import-modal.on { display: flex; }
+#uuid-modal.on, #ttl-modal.on, #help-modal.on, #actual-import-modal.on, #saved-plans-modal.on { display: flex; }
 .modal-box.help-modal-box { width: min(920px, 62vw); max-height: 82vh; display:flex; flex-direction:column; text-align:left; }
 .help-content { overflow-y: auto; flex: 1; padding-right: 6px; margin-bottom: 16px; text-align: left; }
 .help-content::-webkit-scrollbar { width: 4px; }
@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-7">
+<link rel="stylesheet" href="refresh.css?v=20261215-8">
 </head>
 <body>
 
@@ -923,6 +923,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <span id="import-status"></span>
   <div style="flex:1"></div>
   <button class="btn-sm btn-green" id="btn-save" onclick="saveToSupabase()">保存</button>
+  <button class="btn-sm" id="btn-saved-plans" onclick="openSavedPlans()" hidden>保存済み</button>
   <details class="more-menu"><summary>バックアップ</summary><div class="more-items">
     <button class="btn-sm" onclick="triggerJSONImport()">読み込む</button>
     <button class="btn-sm" onclick="downloadJSON()">ダウンロード</button>
@@ -930,14 +931,12 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <input type="file" id="json-file-input" accept=".json,application/json" hidden onchange="importJSONFile(this)">
 </div>
 <div id="workflow-bar" hidden><span id="record-state"></span><span id="saved-actions" hidden>
-  <button class="btn-sm" onclick="copySavedURL(this)">URLコピー</button>
   <button class="btn-sm" onclick="showModal(currentUUID)">共有</button>
 </span></div>
 <div id="empty-banner">
-  <div class="empty-actions"><button class="btn-sm btn-green" onclick="openHelp()">成績を取り込む</button><button class="btn-sm" onclick="switchMode('new');openMobRpane()">手入力</button></div>
+  <div class="empty-actions"><button class="btn-sm btn-green" onclick="openHelp()">フレアスキル表を取り込む</button></div>
   <div id="recent-list"></div>
 </div>
-<div id="import-hint">手入力で試算中。</div>
 
 <div id="main">
   <div id="center">
@@ -1184,20 +1183,35 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <div class="modal-box help-modal-box">
     <h2>使い方</h2>
     <div class="help-content">
-      <div class="help-section"><h3>成績を取り込む</h3><ol style="padding-left:20px">
-        <li>「コードをコピー」して、ブックマークのURL欄に貼り付ける。</li>
-        <li>DDR公式の <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_single.html" target="_blank" rel="noopener">SP</a> / <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html" target="_blank" rel="noopener">DP</a> のフレアスキルページで実行。</li>
-        <li>開いた画面で「取り込む」。</li>
-      </ol><div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
-      <div class="help-section"><h3>ランクを試す</h3><p>曲を選んでランクを変更。新しい曲は「曲を追加」から。</p></div>
-      <div class="help-section"><h3>保存・再開</h3><p>保存したURLで再開。画像・Xで共有。</p></div>
-      <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式でブックマークレットを再実行。取り込み画面の「比較元」で保存済みの計画を選びます。</p></details>
-      <details class="help-section"><summary>保存データについて</summary><p>URLを知る人は閲覧できます。最終アクセスから365日を超えると週次削除の対象です。</p><p>取得するのは曲名・難易度・レベル・フレアランク・スキル値のみ。アカウント情報は取得しません。</p></details>
+      <div class="help-section"><h3>フレアスキル表を取り込む</h3><ol style="padding-left:20px">
+        <li>下の「コードをコピー」を押してください。</li>
+        <li>空のブックマークを作成し、URL欄にコピーしたコードを貼り付けてください。名前は「DDRフレアスキル」などにして保存します。</li>
+        <li>DDR公式サイトにログインし、フレアスキル対象楽曲ページ（<a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_single.html" target="_blank" rel="noopener">SP</a> / <a href="https://p.eagate.573.jp/game/ddr/ddrworld/playdata/flare_data_double.html" target="_blank" rel="noopener">DP</a>）を開きます。</li>
+        <li>公式ページを開いたまま、作成したブックマークを実行してください。</li>
+        <li>シミュレーターが開いたら「取り込む」を押してください。</li>
+      </ol><p>このページを一度ブックマークしてから、URL欄を編集する方法でも登録できます。</p>
+      <div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
+      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲を選んでフレアランクを変更します。新しい曲は「曲を追加」から登録できます。</p></div>
+      <div class="help-section"><h3>練習候補</h3><p>練習予定の曲を時期別に登録できます。</p></div>
+      <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLが作成されます。「共有」からURLのコピーや画像保存、Xへの投稿ができます。</p></div>
+      <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式ページでブックマークレットを再実行し、取り込み画面の「比較元」で保存済みの計画を選んでください。</p></details>
+      <details class="help-section"><summary>保存データについて</summary><p>保存した計画は、URLを知っている人が閲覧できます。</p><p>最終アクセスから365日経過するとデータは削除されます。</p><p>取り込む情報は、曲名・難易度・レベル・フレアランク・フレアスキル値です。</p></details>
       <p style="font-size:11px;color:var(--tp-text-3)">KONAMI・DDR Worldとは無関係の非公式ツールです。<a href="https://x.com/harug_game" target="_blank" rel="noopener">@harug_game</a></p>
     </div>
     <div class="modal-actions">
       <button class="btn-modal btn-close" onclick="closeHelp()">閉じる</button>
     </div>
+  </div>
+</div>
+
+<div id="saved-plans-modal">
+  <div class="modal-box saved-plans-box">
+    <h2>保存済み</h2>
+    <p>このブラウザに登録した計画を整理できます。</p>
+    <div id="saved-plan-list"></div>
+    <p id="saved-plans-status" role="status"></p>
+    <div id="removed-plan-feedback" hidden><span>一覧から削除しました</span> <button class="btn-sm" onclick="undoRemoveSavedRecord()">元に戻す</button></div>
+    <div class="modal-actions"><button class="btn-modal btn-close" onclick="closeDialog('saved-plans-modal')">閉じる</button></div>
   </div>
 </div>
 
@@ -1217,10 +1231,10 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <!-- Actual data import / parent mapping modal -->
 <div id="actual-import-modal">
   <div class="modal-box" style="width:min(760px,94vw);max-height:86vh;overflow:auto;text-align:left;">
-    <h2>成績を取り込む</h2>
+    <h2>フレアスキル表を取り込む</h2>
     <p id="actual-import-summary"></p>
     <div class="fg" id="actual-import-plan-row" hidden>
-      <label for="actual-import-plan">比較元</label>
+      <div class="comparison-heading"><label for="actual-import-plan">比較元</label><button class="btn-sm" onclick="openSavedPlans()">整理</button></div>
       <select id="actual-import-plan" onchange="selectImportComparison()"><option value="">比較しない</option></select>
     </div>
     <details class="advanced-options" id="actual-import-options"><summary>名前・URLを指定</summary>
@@ -1256,9 +1270,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-7"></script>
-<script src="preview.js?v=20261215-7"></script>
-<script src="editor.js?v=20261215-7"></script>
+<script src="bookmarklet.js?v=20261215-8"></script>
+<script src="preview.js?v=20261215-8"></script>
+<script src="editor.js?v=20261215-8"></script>
 <script>
 // ============================================================
 // Constants
@@ -1782,7 +1796,6 @@ function updateEmptyBanner(){
   const isEmpty=CATS.every(c=>skillData[c].length===0);
   const hasNewSim=simNewEntries.length>0;
   document.getElementById('empty-banner').classList.toggle('on',isEmpty&&!hasNewSim);
-  document.getElementById('import-hint').classList.toggle('on',isEmpty&&hasNewSim);
 }
 
 function render(){
