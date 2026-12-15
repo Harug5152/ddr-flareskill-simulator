@@ -99,7 +99,9 @@ function rememberRecord(uuid) {
 function renderRecent() {
   const el=document.getElementById('recent-list');
   const hidden=hiddenRecordIds();
-  if(el) el.innerHTML=readRecent().filter(x=>!hidden.has(x.uuid)).slice(0,6).map(x=>`<span class="recent-item"><a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a><button class="recent-remove" onclick="removeSavedRecord(${jsArg(x.uuid)})" aria-label="${esc(x.title)}を一覧から削除">×</button></span>`).join('');
+  const recent=readRecent().filter(x=>!hidden.has(x.uuid)).slice(0,6);
+  if(el) el.innerHTML=recent.map(x=>`<span class="recent-item"><a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a><button class="recent-remove" onclick="removeSavedRecord(${jsArg(x.uuid)})" aria-label="${esc(x.title)}を一覧から削除">×</button></span>`).join('');
+  document.getElementById('recent-section').hidden=recent.length===0;
   renderSavedPlans();
 }
 async function savedComparisons(style,suggestedUuid) {

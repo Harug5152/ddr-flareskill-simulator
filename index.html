@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-10">
+<link rel="stylesheet" href="refresh.css?v=20261215-11">
 </head>
 <body>
 
@@ -933,10 +933,15 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <div id="workflow-bar" hidden><span id="record-state"></span><span id="saved-actions" hidden>
   <button class="btn-sm" onclick="showModal(currentUUID)">共有</button>
 </span></div>
-<div id="empty-banner">
-  <div class="empty-actions"><button class="btn-sm btn-green" onclick="openHelp()">フレアスキル表を取り込む</button></div>
-  <div id="recent-list"></div>
-</div>
+<section id="empty-banner" aria-labelledby="welcome-title">
+  <div class="welcome-card">
+    <h2 id="welcome-title">フレアスキルの変動をシミュレーション</h2>
+    <p class="welcome-intro">使い方を確認し、DDR公式ページからフレアスキル対象曲を取り込んでください。</p>
+    <p class="welcome-description">取り込んだ曲のフレアランクを編集すると、合計フレアスキル値の変動を確認できます。</p>
+    <div class="empty-actions"><button class="welcome-start" onclick="openHelp()">使い方・取り込み手順</button></div>
+  </div>
+  <div id="recent-section" hidden><h3>最近開いたデータ</h3><div id="recent-list"></div></div>
+</section>
 
 <div id="main">
   <div id="center">
@@ -1270,9 +1275,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-10"></script>
-<script src="preview.js?v=20261215-10"></script>
-<script src="editor.js?v=20261215-10"></script>
+<script src="bookmarklet.js?v=20261215-11"></script>
+<script src="preview.js?v=20261215-11"></script>
+<script src="editor.js?v=20261215-11"></script>
 <script>
 // ============================================================
 // Constants
@@ -1796,6 +1801,7 @@ function updateEmptyBanner(){
   const isEmpty=CATS.every(c=>skillData[c].length===0);
   const hasNewSim=simNewEntries.length>0;
   document.getElementById('empty-banner').classList.toggle('on',isEmpty&&!hasNewSim);
+  document.body.classList.toggle('is-empty',isEmpty&&!hasNewSim);
 }
 
 function render(){

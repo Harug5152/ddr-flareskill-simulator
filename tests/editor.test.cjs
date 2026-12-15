@@ -544,3 +544,27 @@ test('removing a recent shortcut also asks for confirmation',async t=>{
   a.el('recent-list').querySelector('.recent-remove').click();
   assert.equal(prompts,2);assert.equal(a.w.readRecent().some(item=>item.uuid===original),false);
 });
+
+test('the initial screen leads to import instructions and switches to the score editor after import',async t=>{
+  const a=app(t);
+  assert.ok(a.w.document.body.classList.contains('is-empty'));
+  assert.ok(a.el('empty-banner').classList.contains('on'));
+  assert.equal(a.el('recent-section').hidden,true);
+  a.w.document.querySelector('.welcome-start').click();
+  assert.ok(a.el('help-modal').classList.contains('on'));
+  assert.equal(a.el('help-modal').querySelectorAll('a[href*="flare_data_"]').length,2);
+  a.w.closeHelp();await sample(a);
+  assert.equal(a.w.document.body.classList.contains('is-empty'),false);
+  assert.equal(a.el('empty-banner').classList.contains('on'),false);
+  assert.equal(a.run('skillData.CLASSIC.length'),30);
+});
+
+test('returning to an empty editor keeps saved records available below the initial guide',async t=>{
+  const a=app(t);await sample(a);const original=a.state().uuid;
+  a.w.restoreBackup({version:2,skillData:{CLASSIC:[],WHITE:[],GOLD:[]}});
+  assert.ok(a.w.document.body.classList.contains('is-empty'));
+  assert.equal(a.el('recent-section').hidden,false);
+  assert.ok([...a.el('recent-list').querySelectorAll('a')].some(link=>link.getAttribute('href')==='?id='+original));
+  await a.w.loadFromSupabase(original);
+  assert.equal(a.w.document.body.classList.contains('is-empty'),false);
+});

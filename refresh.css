@@ -24,9 +24,18 @@ button:disabled { cursor:default; opacity:.5; }
 #saved-actions .btn-sm { min-height:28px; padding:3px 9px; font-size:11px; }
 #preview-banner { padding:7px 20px; background:#30271b; color:#ecd29c; font-size:12px; }
 #preview-banner button { margin-left:12px; background:transparent; color:inherit; border:1px solid #9b814f; padding:3px 10px; cursor:pointer; }
-#empty-banner { text-align:left; padding:28px max(20px,calc((100% - 720px)/2)); }
-.empty-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
-#recent-list { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; }
+#empty-banner { text-align:center; padding:clamp(28px,6vw,68px) 20px; background:var(--tp-bg-0); border-bottom:0; }
+.welcome-card { max-width:760px; margin:0 auto; padding:clamp(24px,4vw,48px); border:1px solid var(--tp-border-1); border-radius:16px; background:linear-gradient(150deg,var(--tp-bg-1),var(--tp-bg-0)); box-shadow:0 16px 48px #0002; }
+#welcome-title { max-width:600px; margin:0 auto 20px; color:var(--tp-text-1); font-size:clamp(21px,2.5vw,28px); font-weight:650; line-height:1.5; text-wrap:balance; }
+.welcome-intro,.welcome-description { max-width:580px; margin:0 auto; color:var(--tp-text-2); font-size:14px; line-height:1.9; }
+.welcome-description { margin-top:10px; }
+.empty-actions { display:flex; justify-content:center; margin-top:26px; }
+.welcome-start { background:var(--tp-accent); color:#161123; border:1px solid var(--tp-accent); border-radius:8px; min-height:46px; padding:10px 26px; font-size:14px; font-weight:650; cursor:pointer; }
+.welcome-start:hover { background:#c3afff; border-color:#c3afff; }
+#recent-section { max-width:760px; margin:26px auto 0; }
+#recent-section h3 { margin:0 0 10px; color:var(--tp-text-2); font-size:12px; font-weight:500; }
+#recent-list { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+body.is-empty #main,body.is-empty #mobile-actions,body.is-empty #hd-total,body.is-empty #hd-rank,body.is-empty #hd-next,body.is-empty #hd-style-wrap,body.is-empty #btn-save { display:none; }
 #recent-list a { color:var(--tp-accent); border:1px solid var(--tp-border-1); padding:5px 10px; border-radius:6px; text-decoration:none; }
 .recent-item { display:inline-flex; align-items:center; gap:3px; min-width:0; }
 .recent-remove { border:0; background:transparent; color:var(--tp-text-2); cursor:pointer; min-width:30px; min-height:32px; }
@@ -104,6 +113,11 @@ table.st tr:focus-visible { outline-offset:-2px; }
 }
 @media (max-width:768px) {
   #header h1 { font-size:12px; letter-spacing:0; }
+  #empty-banner { padding:28px 16px; }
+  .welcome-card { padding:26px 20px; }
+  #welcome-title { margin-bottom:16px; }
+  .welcome-intro,.welcome-description { font-size:13px; }
+  .welcome-start { width:100%; max-width:300px; padding:10px 16px; }
   #workflow-bar { padding:9px 12px; gap:6px 10px; }
   #import-bar { flex-wrap:wrap; padding:8px 12px; }
   #import-status { flex:1 1 40%; font-size:11px; }
