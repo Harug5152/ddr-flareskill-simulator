@@ -17,7 +17,9 @@ function app(t,storage={}){
   t.after(()=>dom.window.close());
   assert.deepEqual(errors,[]);
   const w=dom.window;
-  return {w,el:id=>w.document.getElementById(id),run:code=>w.eval(code),state:()=>JSON.parse(w.JSON.stringify(w.backupData()))};
+  const renderImage=w.renderSkillImage;
+  w.renderSkillImage=async()=> 'data:image/png;base64,AA==';
+  return {w,renderImage,el:id=>w.document.getElementById(id),run:code=>w.eval(code),state:()=>JSON.parse(w.JSON.stringify(w.backupData()))};
 }
 async function sample(a){await a.w.trySample();await a.w.prepareActualImport();}
 function add(a,name='新しい曲'){
@@ -227,6 +229,7 @@ test('comparison survives backup restore and resetting subsequent edits',async t
 
 test('export appends a full-width legend beneath the tables and keeps fixed image widths',async t=>{
   const a=app(t);await sample(a);const captures=[],draws=[];
+  a.w.renderSkillImage=a.renderImage;
   const context={clearRect(){},fillRect(){},getImageData(){return {data:[0,0,0,255]};},drawImage(...args){draws.push(args);}};
   a.w.HTMLCanvasElement.prototype.getContext=()=>context;
   a.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
@@ -294,7 +297,8 @@ test('floating save saves immediately with an automatic name and history while e
   assert.notEqual(a.state().uuid,original);
   assert.equal(a.run('parentChain[0].uuid'),original);
   assert.equal(a.state().title,a.w.defaultSimTitle()+' '+a.run('grandTotal(skillData)').toLocaleString('ja-JP')+' SP');
-  assert.equal(a.w.document.querySelector('[role="dialog"].on'),null);
+  assert.ok(a.el('uuid-modal').classList.contains('on'));
+  assert.equal(a.el('share-preview-image').hidden,false);
   assert.equal(a.el('saved-actions').hidden,false);
   assert.ok(a.el('right').classList.contains('mob-open'));
   assert.equal(a.el('mob-fab').getAttribute('aria-expanded'),'true');
@@ -308,6 +312,8 @@ test('floating save is disabled during a request and enabled again after saving'
   assert.equal(a.el('mob-save').textContent,'保存中');
   await pending;
   assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('mob-save').textContent,'保存済');
+  assert.equal(a.w.getComputedStyle(a.el('mob-save')).opacity,'1');
+  assert.equal(a.w.getComputedStyle(a.el('btn-save')).opacity,'1');
   add(a);assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'保存');
 });
 
@@ -394,6 +400,7 @@ test('progress after several plan revisions remains relative to the imported act
 
 test('automatic names use the score total and DP style; saved links can be copied without a dialog',async t=>{
   const a=app(t);a.w.setSessionStyle('DP');add(a);await a.w.saveToSupabase();
+  a.w.closeModal();
   assert.equal(a.state().title,a.w.defaultSimTitle()+' 1,016 DP');
   let copied='';
   Object.defineProperty(a.w.navigator,'clipboard',{value:{async writeText(value){copied=value;}},configurable:true});
@@ -409,4 +416,53 @@ test('saved plans remain comparison candidates after they fall out of recent his
   a.w.localStorage.setItem('ddr-preview-recent','[]');
   await a.w.trySample();
   assert.equal(a.el('actual-import-plan').value,plan);
+});
+
+test('sharing reuses preview images and keeps high resolution downloads separate',async t=>{
+  const a=app(t);await sample(a);const calls=[];
+  a.w.renderSkillImage=async scale=>{calls.push(scale);return 'data:image/png;base64,AA==';};
+  a.w.HTMLAnchorElement.prototype.click=()=>{};
+  await a.w.showModal(a.state().uuid);await a.w.showModal(a.state().uuid);
+  assert.deepEqual(calls,[1]);assert.equal(a.el('share-preview-image').hidden,false);
+  await a.w.saveAsImage();await a.w.saveAsImage();
+  assert.deepEqual(calls,[1,3]);
+  a.w.closeModal();add(a);await a.w.saveToSupabase();await a.w.showModal(a.state().uuid);
+  assert.deepEqual(calls,[1,3,1]);
+});
+
+test('an older preview finishing late cannot replace the current share preview',async t=>{
+  const a=app(t);await sample(a);let finishOld,calls=0;
+  a.w.renderSkillImage=scale=>{
+    calls++;
+    return calls===1?new Promise(resolve=>{finishOld=resolve;}):Promise.resolve('data:image/png;base64,TkVX');
+  };
+  const old=a.w.showModal(a.state().uuid);await Promise.resolve();
+  a.w.closeModal();add(a);
+  const current=a.w.showModal(a.state().uuid);
+  finishOld('data:image/png;base64,T0xE');await old;await current;
+  assert.equal(calls,2);assert.equal(a.el('share-preview-image').src,'data:image/png;base64,TkVX');
+});
+
+test('a preview failure does not undo a successful save or block URL sharing',async t=>{
+  const a=app(t);await sample(a);const original=a.state().uuid;add(a);
+  a.w.renderSkillImage=async()=>{throw new Error('render failed');};
+  await a.w.saveToSupabase();await a.w.showModal(a.state().uuid);
+  assert.notEqual(a.state().uuid,original);assert.equal(a.run('simDirty'),false);
+  assert.equal(a.el('main').inert,false);assert.equal(a.el('share-preview-image').hidden,true);
+  assert.equal(a.el('share-preview-retry').hidden,false);assert.match(a.el('share-preview-status').textContent,/作成できません/);
+  assert.match(a.el('modal-url-text').textContent,new RegExp(a.state().uuid));
+  assert.equal(a.el('saved-actions').querySelector('button').disabled,false);
+  a.w.renderSkillImage=async()=> 'data:image/png;base64,AA==';await a.w.showModal(a.state().uuid);
+  assert.equal(a.el('share-preview-image').hidden,false);assert.equal(a.el('share-preview-retry').hidden,true);
+});
+
+test('failed image rendering restores page zoom and removes temporary clones',async t=>{
+  const a=app(t);await sample(a);
+  a.w.document.body.style.zoom='1.25';
+  a.w.renderSkillImage=a.renderImage;a.w.normalizeCloneColors=()=>{};
+  a.w.html2canvas=async()=>{throw new Error('capture failed');};
+  await assert.rejects(a.w.getSkillImage(1),/capture failed/);
+  assert.equal(a.w.document.body.style.zoom,'1.25');
+  for(const id of ['center','rpane-body','header'])assert.equal(a.w.document.querySelectorAll('#'+id).length,1);
+  assert.equal(a.w.document.querySelector('.export-legend'),null);
 });

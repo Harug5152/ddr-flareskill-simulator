@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-6">
+<link rel="stylesheet" href="refresh.css?v=20261215-7">
 </head>
 <body>
 
@@ -1240,7 +1240,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <div id="uuid-modal">
   <div class="modal-box">
     <h2>共有</h2>
-    <p>このURLで再開できます。</p>
+    <div id="share-preview" aria-busy="false">
+      <p id="share-preview-status" role="status"></p>
+      <img id="share-preview-image" alt="フレアスキル表の共有画像" hidden>
+      <button class="btn-modal btn-close" id="share-preview-retry" onclick="showModal(currentUUID)" hidden>再試行</button>
+    </div>
     <div class="modal-url" id="modal-url-text"></div>
     <div class="modal-actions">
       <button class="btn-modal btn-copy" onclick="copyModalURL()">URLをコピー</button>
@@ -1252,9 +1256,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-6"></script>
-<script src="preview.js?v=20261215-6"></script>
-<script src="editor.js?v=20261215-6"></script>
+<script src="bookmarklet.js?v=20261215-7"></script>
+<script src="preview.js?v=20261215-7"></script>
+<script src="editor.js?v=20261215-7"></script>
 <script>
 // ============================================================
 // Constants
@@ -2403,13 +2407,30 @@ function refreshUpdateSongs(){
 // ============================================================
 // Share Modal
 // ============================================================
-function showModal(uuid){
-  const url=location.origin+location.pathname+'?id='+uuid;
-  document.getElementById('modal-url-text').textContent=url;
+let sharePreviewRequest=0;
+async function showModal(uuid){
+  if(!parseSharedUuid(uuid))return;
+  const request=++sharePreviewRequest;
+  document.getElementById('modal-url-text').textContent=location.origin+location.pathname+'?id='+encodeURIComponent(uuid);
   document.getElementById('copy-feedback').textContent='';
+  const image=document.getElementById('share-preview-image'),status=document.getElementById('share-preview-status');
+  const preview=document.getElementById('share-preview'),retry=document.getElementById('share-preview-retry');
+  image.hidden=true;image.removeAttribute('src');status.hidden=false;status.textContent='画像を作成中…';retry.hidden=true;
+  preview.setAttribute('aria-busy','true');document.getElementById('btn-image-modal').disabled=true;
   openDialog('uuid-modal');
+  document.querySelector('#uuid-modal .btn-copy').focus();
+  try{
+    const url=await getSkillImage(1);
+    if(request!==sharePreviewRequest||!document.getElementById('uuid-modal').classList.contains('on'))return;
+    image.src=url;image.hidden=false;status.hidden=true;
+  }catch(error){
+    if(request!==sharePreviewRequest||!document.getElementById('uuid-modal').classList.contains('on'))return;
+    status.textContent='画像を作成できませんでした';retry.hidden=false;
+  }finally{
+    if(request===sharePreviewRequest){preview.setAttribute('aria-busy','false');document.getElementById('btn-image-modal').disabled=false;}
+  }
 }
-function closeModal(){ closeDialog('uuid-modal'); }
+function closeModal(){sharePreviewRequest++;closeDialog('uuid-modal');}
 function shareOnX(){
   const url=document.getElementById('modal-url-text').textContent;
   const comment=simComment.trim();
@@ -2492,13 +2513,11 @@ function normalizeCloneColors(root){
     props.forEach(([camel,kebab])=>{ el.style.setProperty(kebab,norm(cs[camel]),'important'); });
   });
 }
-async function saveAsImage(){
-  const btn=document.getElementById('btn-image-modal');
-  if(btn){btn.textContent='...'; btn.disabled=true;}
+async function renderSkillImage(scale=3){
   const origZoom=document.body.style.zoom;
   const imageClones=[];
   try{
-    const opts={backgroundColor:'#08080f',scale:3,useCORS:true,logging:false};
+    const opts={backgroundColor:'#08080f',scale,useCORS:true,logging:false};
 
     // body zoom を一時リセット（html2canvas のレイアウト計算がズームの影響を受けるため）
     document.body.style.zoom='1';
@@ -2633,16 +2652,38 @@ async function saveAsImage(){
     ctx.drawImage(rc,cc.width,hc.height);
     ctx.drawImage(lc,0,hc.height+bodyH,combined.width,lc.height);
 
-    const a=document.createElement('a');
-    a.download=`flare-skill-${new Date().toISOString().slice(0,10)}.png`;
-    a.href=combined.toDataURL('image/png');
-    a.click();
-  }catch(e){
-    alert('画像化失敗: '+e.message);
+    return combined.toDataURL('image/png');
   }finally{
     imageClones.forEach(el=>el.remove());document.body.style.zoom=origZoom;
   }
-  if(btn){btn.textContent='画像を保存'; btn.disabled=false;}
+}
+
+let imageRenderQueue=Promise.resolve();
+const imageCaches={preview:null,download:null};
+function imageStateKey(){
+  const {exported_at,...data}=backupData();
+  return JSON.stringify({data,showSimColors,showSimOut,style:sessionStyle,parents:parentChain.map(p=>p.uuid)});
+}
+async function getSkillImage(scale=3){
+  const slot=scale===1?'preview':'download',key=imageStateKey();
+  if(imageCaches[slot]?.key===key)return imageCaches[slot].promise;
+  const entry={key,promise:null};
+  entry.promise=imageRenderQueue.then(()=>{
+    if(imageStateKey()!==key)throw new Error('計画が変更されました');
+    return renderSkillImage(scale);
+  }).catch(error=>{if(imageCaches[slot]===entry)imageCaches[slot]=null;throw error;});
+  imageRenderQueue=entry.promise.then(()=>{},()=>{});
+  imageCaches[slot]=entry;
+  return entry.promise;
+}
+async function saveAsImage(){
+  const button=document.getElementById('btn-image-modal');
+  button.textContent='作成中…';button.disabled=true;
+  try{
+    const url=await getSkillImage(3),link=document.createElement('a');
+    link.download='flare-skill-'+defaultSimTitle()+'.png';link.href=url;link.click();
+  }catch(error){alert('画像化失敗: '+error.message);}
+  finally{button.textContent='画像を保存';button.disabled=false;}
 }
 
 // ============================================================
@@ -2809,7 +2850,11 @@ function updateActionButtons(){
   document.getElementById('mob-save').hidden=isEmpty;
   ['btn-save','mob-save'].forEach(id=>{
     const el=document.getElementById(id);
-    if(el){ el.disabled=isEmpty||saveInFlight||!supabaseClient||(!simDirty&&!!currentUUID); el.style.opacity=el.disabled?'0.5':''; }
+    if(el){
+      const saved=!simDirty&&!!currentUUID&&!saveInFlight;
+      el.disabled=isEmpty||saveInFlight||!supabaseClient||saved;
+      el.dataset.saved=String(saved);el.style.opacity=el.disabled&&!saved?'0.5':'1';
+    }
   });
 }
 async function loadFromSupabase(uuid){
@@ -2856,7 +2901,7 @@ async function saveToSupabase(useParent=true){
     if(error||!data)throw new Error(error?.message||'保存できませんでした');
     restoreBackup({version:2,uuid:data.uuid,skillData:saveData,candidateEntries:saveData._candidates,targetSkill,comment:simComment,title,recordType:'simulation',comparisonBase:saveData._comparisonBase,actualBaseline:saveData._actualBaseline});
     parentChain=await fetchParentChain(saveData._parentUuid);
-    simDirty=false;render();rememberRecord(data.uuid);checkpointEditor();setStatus('保存済み');
+    simDirty=false;render();rememberRecord(data.uuid);checkpointEditor();setStatus('保存済み');showModal(data.uuid);
   }catch(error){setStatus('保存失敗: '+error.message,true);}
   finally{saveInFlight=false;main.inert=false;updateSaveBtnLabel();updateActionButtons();}
 }
