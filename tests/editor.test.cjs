@@ -782,3 +782,10 @@ test('target presets combine descending milestones and rank boundaries while pro
   a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
   assert.equal(a.w.document.activeElement,a.el('u-rank'));
 });
+
+test('the empty target preset clears a custom target and its progress',async t=>{
+  const a=app(t);await sample(a);a.w.setTarget(91000);
+  a.el('target-presets').value='';a.el('target-presets').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().targetSkill,null);assert.equal(a.el('target-val').value,'');
+  assert.equal(a.el('target-display').style.display,'none');
+});

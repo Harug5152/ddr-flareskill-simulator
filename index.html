@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-19">
+<link rel="stylesheet" href="refresh.css?v=20261215-20">
 </head>
 <body>
 
@@ -1011,7 +1011,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
           <input type="number" id="target-val" placeholder="---" min="0" max="94000" oninput="onTargetInput()">
           <button id="btn-target-clear" onclick="clearTarget()">✕</button>
         </div>
-        <select id="target-presets" aria-label="目標プリセット" onchange="if(this.value)setTarget(Number(this.value))"></select>
+        <select id="target-presets" aria-label="目標プリセット" onchange="this.value?setTarget(Number(this.value)):clearTarget()"></select>
       </div>
 
       <div id="target-display"></div>
@@ -1268,9 +1268,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-19"></script>
-<script src="preview.js?v=20261215-19"></script>
-<script src="editor.js?v=20261215-19"></script>
+<script src="bookmarklet.js?v=20261215-20"></script>
+<script src="preview.js?v=20261215-20"></script>
+<script src="editor.js?v=20261215-20"></script>
 <script>
 // ============================================================
 // Constants
@@ -2023,7 +2023,7 @@ function renderDeleteList(){
 function initTargetPresets(){
   const boundaries=new Map(RANK_THRESHOLDS.map(rank=>[rank.min,rank]));
   const values=new Set([...boundaries.keys(),...Array.from({length:94},(_,i)=>(i+1)*1000)]);
-  document.getElementById('target-presets').innerHTML='<option value="">プリセットから選択</option>'+[...values].sort((a,b)=>b-a).map(value=>{
+  document.getElementById('target-presets').innerHTML='<option value="">目標なし</option>'+[...values].sort((a,b)=>b-a).map(value=>{
     const rank=boundaries.get(value);
     const label=rank?rank.name.split('/').pop()+rank.sub+' ('+value.toLocaleString()+')':value.toLocaleString();
     return '<option value="'+value+'">'+label+'</option>';
