@@ -153,7 +153,6 @@ function updateWorkflow() {
   const hasData=CATS.some(c=>skillData[c].length)||simNewEntries.length;
   state.textContent=simDirty?'未保存':currentRecordType==='actual'?'実績':'保存済み';
   document.getElementById('workflow-bar').hidden=!hasData;
-  document.getElementById('saved-actions').hidden=!currentUUID||simDirty;
   updateSaveBtnLabel();updateActionButtons();
 }
 let savedComparisonBase=null;

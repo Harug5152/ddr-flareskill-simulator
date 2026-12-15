@@ -26,6 +26,28 @@ function add(a,name='新しい曲'){
   a.el('n-name').value=name;a.el('n-cat').value='CLASSIC';a.w.addOrUpdateNewEntry();
 }
 
+test('import targets are optional and suggestions are saved only when explicitly selected',async t=>{
+  const a=app(t);await a.w.trySample();
+  assert.equal(a.el('actual-import-target').value,'');
+  assert.equal(a.el('actual-import-target-suggestion').dataset.value,'86250');
+  a.el('actual-import-target-suggestion').click();assert.equal(a.el('actual-import-target').value,'86250');
+  await a.w.prepareActualImport();assert.equal(a.state().targetSkill,86250);
+  const uuid=a.state().uuid;await a.w.loadFromSupabase(uuid);assert.equal(a.state().targetSkill,86250);
+  await a.w.trySample();assert.equal(a.el('actual-import-target').value,'');
+  a.el('actual-import-target').value='94001';await a.w.prepareActualImport();
+  assert.equal(a.state().uuid,uuid);assert.ok(a.el('actual-import-modal').classList.contains('on'));
+  assert.match(a.el('actual-import-status').textContent,/1〜94,000/);
+  a.el('actual-import-target').value='';await a.w.prepareActualImport();
+  assert.equal(a.state().targetSkill,null);assert.notEqual(a.state().uuid,uuid);
+});
+
+test('import suggestions advance rank thresholds and then WORLD milestones without exceeding the target limit',t=>{
+  const a=app(t);
+  for(const [total,next] of [[0,500],[60000,63750],[89999,90000],[90000,91000],[90999,91000],[91000,92000],[92000,93000],[93000,94000],[94000,null]]){
+    assert.equal(a.w.suggestedImportTarget(total),next);
+  }
+});
+
 test('manual-only plans can be saved; removing a new entry really removes it',async t=>{
   const a=app(t);assert.equal(a.el('btn-save').disabled,true);
   add(a);assert.equal(a.el('btn-save').disabled,false);
@@ -87,6 +109,28 @@ test('bulk rank changes apply to selected songs across categories and preserve s
   a.w.toggleBulkSelect('CLASSIC',classic.id);a.w.toggleBulkSelect('GOLD',gold.id);
   const state=a.state();a.el('u-rank').value='10';a.w.addUpdateEntry();assert.deepEqual(a.state(),state);
   a.w.toggleBulkMode();assert.equal(a.el('u-song').disabled,false);assert.equal(a.el('btn-delete-entry').disabled,false);
+});
+
+test('mobile bulk selection closes the editor and floating rank controls keep selection visible until exit',async t=>{
+  const a=app(t);a.w.innerWidth=375;await sample(a);
+  a.w.openMobRpane();assert.ok(a.el('right').classList.contains('mob-open'));
+  a.w.toggleBulkMode();
+  assert.equal(a.el('right').classList.contains('mob-open'),false);
+  assert.equal(a.el('mob-overlay').classList.contains('on'),false);
+  assert.equal(a.w.document.body.style.overflow,'');
+  assert.equal(a.el('bulk-toolbar').hidden,false);assert.equal(a.el('bulk-count').textContent,'0曲');
+  assert.ok(a.w.document.body.classList.contains('is-bulk'));assert.equal(a.el('bulk-rank').disabled,true);
+  const rows=[a.el('tbl-classic').querySelector('tbody tr'),a.el('tbl-gold').querySelector('tbody tr')];
+  rows.forEach(row=>row.click());assert.equal(a.el('bulk-count').textContent,'2曲');
+  assert.equal(a.w.document.querySelectorAll('tr[aria-pressed="true"]').length,2);
+  a.el('bulk-rank').value='10';a.el('bulk-rank').dispatchEvent(new a.w.Event('change'));
+  assert.equal(a.state().simUpdateEntries.length,2);assert.ok(a.state().simUpdateEntries.every(e=>e.newRankIdx===10));
+  assert.equal(a.el('bulk-count').textContent,'2曲');assert.match(a.el('bulk-total').textContent,/TOTAL 83,541 →/);
+  a.el('bulk-toolbar').querySelector('button').click();
+  assert.equal(a.el('bulk-toolbar').hidden,true);assert.equal(a.run('bulkSelectedEntries.size'),0);
+  assert.equal(a.w.document.body.classList.contains('is-bulk'),false);
+  assert.equal(a.w.document.querySelectorAll('tr[aria-pressed]').length,0);
+  a.w.toggleBulkMode();a.w.switchMode('candidate');assert.equal(a.el('bulk-toolbar').hidden,true);
 });
 
 test('an edited song outside the top thirty remains selected while its rank changes',async t=>{
@@ -280,6 +324,7 @@ test('mobile TOTAL remains available with the editor open and moves above the ke
   assert.equal(a.el('mobile-total-delta').textContent,'+75');
   a.w.innerHeight=800;Object.defineProperty(a.w,'visualViewport',{value:{height:550},configurable:true});
   a.w.adjustBottomUI();assert.equal(a.el('mobile-actions').style.bottom,'274px');
+  assert.equal(a.el('bulk-toolbar').style.bottom,'274px');
 });
 
 test('comparison survives backup restore and resetting subsequent edits',async t=>{
@@ -295,18 +340,21 @@ test('comparison survives backup restore and resetting subsequent edits',async t
 
 test('export appends a full-width legend beneath the tables and keeps fixed image widths',async t=>{
   const a=app(t);await sample(a);const captures=[],draws=[];
+  a.w.toggleBulkMode();a.w.toggleBulkSelect('CLASSIC',a.state().skillData.CLASSIC[0].id);
   a.w.renderSkillImage=a.renderImage;
   const context={clearRect(){},fillRect(){},getImageData(){return {data:[0,0,0,255]};},drawImage(...args){draws.push(args);}};
   a.w.HTMLCanvasElement.prototype.getContext=()=>context;
   a.w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
   a.w.HTMLAnchorElement.prototype.click=()=>{};
   a.w.html2canvas=async element=>{
-    captures.push({id:element.id,legend:element.classList.contains('export-legend'),text:element.textContent,width:element.style.width});
+    captures.push({id:element.id,legend:element.classList.contains('export-legend'),text:element.textContent,width:element.style.width,checkboxes:element.querySelectorAll('.bulk-chk,.bulk-selected').length});
     return {width:parseInt(element.style.width),height:element.classList.contains('export-legend')?30:100};
   };
   await a.w.saveAsImage();
   assert.equal(a.w.lastAlert,undefined);assert.equal(captures.length,4);
   assert.equal(captures.find(e=>e.id==='center').width,'950px');
+  assert.equal(captures.find(e=>e.id==='center').checkboxes,0);
+  assert.equal(a.w.document.querySelectorAll('tr.bulk-selected').length,1);
   assert.equal(captures.find(e=>e.id==='rpane-body').width,'360px');
   const footer=captures.find(e=>e.legend);
   assert.equal(footer.width,'1310px');assert.match(footer.text,/新規/);assert.match(footer.text,/変更/);
@@ -365,7 +413,7 @@ test('floating save saves immediately with an automatic name and history while e
   assert.equal(a.state().title,a.w.defaultSimTitle()+' '+a.run('grandTotal(skillData)').toLocaleString('ja-JP')+' SP');
   assert.ok(a.el('uuid-modal').classList.contains('on'));
   assert.equal(a.el('share-preview-image').hidden,false);
-  assert.equal(a.el('saved-actions').hidden,false);
+  assert.equal(a.el('btn-save').textContent,'共有');
   assert.ok(a.el('right').classList.contains('mob-open'));
   assert.equal(a.el('mob-fab').getAttribute('aria-expanded'),'true');
 });
@@ -377,10 +425,26 @@ test('floating save is disabled during a request and enabled again after saving'
   assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('btn-save').disabled,true);
   assert.equal(a.el('mob-save').textContent,'保存中');
   await pending;
-  assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('mob-save').textContent,'保存済');
+  assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'共有');
   assert.equal(a.w.getComputedStyle(a.el('mob-save')).opacity,'1');
   assert.equal(a.w.getComputedStyle(a.el('btn-save')).opacity,'1');
   add(a);assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'保存');
+});
+
+test('one save or share action changes with dirty state and sharing adds no history record',async t=>{
+  const a=app(t);await sample(a);
+  const original=a.state().uuid;
+  const recordCount=()=>Object.keys(JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'))).length;
+  const count=recordCount();
+  assert.equal(a.el('btn-save').textContent,'共有');assert.equal(a.el('mob-save').textContent,'共有');
+  assert.equal(a.el('btn-save').disabled,false);assert.equal(a.w.document.getElementById('saved-actions'),null);
+  await a.w.saveOrShare();assert.equal(a.state().uuid,original);assert.equal(recordCount(),count);
+  assert.ok(a.el('uuid-modal').classList.contains('on'));a.w.closeDialog('uuid-modal');
+  add(a);assert.equal(a.el('btn-save').textContent,'保存');
+  await a.w.saveOrShare();const revised=a.state().uuid;
+  assert.notEqual(revised,original);assert.equal(recordCount(),count+1);
+  assert.equal(a.el('btn-save').textContent,'共有');assert.equal(a.el('mob-save').textContent,'共有');
+  await a.w.saveOrShare();assert.equal(recordCount(),count+1);assert.equal(a.state().uuid,revised);
 });
 
 test('new imports select a saved plan and compare actual progress in one import step',async t=>{
@@ -516,7 +580,7 @@ test('a preview failure does not undo a successful save or block URL sharing',as
   assert.equal(a.el('main').inert,false);assert.equal(a.el('share-preview-image').hidden,true);
   assert.equal(a.el('share-preview-retry').hidden,false);assert.match(a.el('share-preview-status').textContent,/作成できません/);
   assert.match(a.el('modal-url-text').textContent,new RegExp(a.state().uuid));
-  assert.equal(a.el('saved-actions').querySelector('button').disabled,false);
+  assert.equal(a.el('btn-save').disabled,false);
   a.w.renderSkillImage=async()=> 'data:image/png;base64,AA==';await a.w.showModal(a.state().uuid);
   assert.equal(a.el('share-preview-image').hidden,false);assert.equal(a.el('share-preview-retry').hidden,true);
 });

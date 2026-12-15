@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-14">
+<link rel="stylesheet" href="refresh.css?v=20261215-16">
 </head>
 <body>
 
@@ -922,7 +922,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 <div id="import-bar">
   <span id="import-status"></span>
   <div style="flex:1"></div>
-  <button class="btn-sm btn-green" id="btn-save" onclick="saveToSupabase()">保存</button>
+  <button class="btn-sm btn-green" id="btn-save" onclick="saveOrShare()">保存</button>
   <button class="btn-sm" id="btn-saved-plans" onclick="openSavedPlans()" hidden>保存済み</button>
   <details class="more-menu"><summary>バックアップ</summary><div class="more-items">
     <button class="btn-sm" onclick="triggerJSONImport()">読み込む</button>
@@ -930,9 +930,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div></details>
   <input type="file" id="json-file-input" accept=".json,application/json" hidden onchange="importJSONFile(this)">
 </div>
-<div id="workflow-bar" hidden><span id="record-state"></span><span id="saved-actions" hidden>
-  <button class="btn-sm" onclick="showModal(currentUUID)">共有</button>
-</span></div>
+<div id="workflow-bar" hidden><span id="record-state"></span></div>
 <section id="empty-banner" aria-labelledby="welcome-title">
   <div class="welcome-card">
     <h2 id="welcome-title">フレアスキルの変動をシミュレーション</h2>
@@ -1176,8 +1174,14 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
     <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
     <div class="mobile-total-values"><span id="mobile-total-before"></span><span class="total-arrow">→</span><strong id="mobile-total-after"></strong></div>
   </div>
-  <button id="mob-save" type="button" onclick="saveToSupabase()" aria-label="計画を保存" hidden disabled>保存</button>
+  <button id="mob-save" type="button" onclick="saveOrShare()" aria-label="計画を保存" hidden disabled>保存</button>
   <button id="mob-fab" type="button" onclick="toggleMobRpane()" aria-label="編集パネルを開く" aria-controls="right" aria-expanded="false">編集</button>
+</div>
+<div id="bulk-toolbar" role="region" aria-label="一括編集" hidden>
+  <div class="bulk-selection-state"><strong>一括選択中</strong><span id="bulk-count" role="status" aria-live="polite">0曲</span></div>
+  <div class="bulk-rank-field"><label for="bulk-rank">フレアランク</label><select id="bulk-rank" onchange="changeBulkRank()" disabled><option value="" disabled>選択</option></select></div>
+  <button type="button" class="btn-sm" onclick="toggleBulkMode()">終了</button>
+  <div id="bulk-total" aria-live="polite"></div>
 </div>
 <div id="mob-footer"></div>
 <div id="mob-overlay" onclick="closeMobRpane()"></div>
@@ -1195,11 +1199,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
         <li>シミュレーターが開いたら「取り込む」を押してください。</li>
       </ol><p>このページを一度ブックマークしてから、URL欄を編集する方法でも登録できます。</p>
       <div class="bml-copy-box" id="bml-code"></div><button class="bml-copy-btn" onclick="copyBookmarklet(this)">コードをコピー</button></div>
-      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を変更すると反映されます。</p><p>複数の曲を同じフレアランクに変える場合は、「一括編集」で曲を選び、「目標ランク」を変更してください。</p></div>
+      <div class="help-section"><h3>フレアランクを編集</h3><p>表の曲をタップし、「目標ランク」を変更すると反映されます。</p><p>「一括編集」を押すと複数の曲を選べます。画面下のフレアランクを変更し、選択を終えたら「終了」を押してください。</p></div>
       <div class="help-section"><h3>曲を追加</h3><p>既存のフレア対象とは別に、新規の楽曲として挿入します。</p><p>「曲を追加」で曲情報を入力し、「＋ 追加」を押してください。スマホでは画面下の「編集」から開けます。</p></div>
       <div class="help-section"><h3>曲を削除</h3><p>表の曲をタップして「削除」を押すと、計算対象から外れます。取り込んだ曲の削除は、削除一覧の「×」で取り消せます。</p></div>
       <div class="help-section"><h3>練習候補</h3><p>シミュレーションの合計値を変えずに、今後のスキル候補を時期別に登録しておけます。</p></div>
-      <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLが作成されます。「共有」からURLのコピーや画像保存、Xへの投稿ができます。</p></div>
+      <div class="help-section"><h3>保存・共有</h3><p>「保存」を押すと計画のURLと共有画面が開きます。保存後はボタンが「共有」に変わり、URLのコピーや画像保存、Xへの投稿ができます。</p></div>
       <details class="help-section"><summary>実績を更新・計画と比較</summary><p>DDR公式ページでブックマークレットを再実行し、取り込み画面の「比較元」で保存済みの計画を選んでください。</p></details>
       <details class="help-section"><summary>保存データについて</summary><p>保存した計画は、URLを知っている人が閲覧できます。</p><p>最終アクセスから365日経過するとデータは削除されます。</p><p>取り込む情報は、曲名・難易度・レベル・フレアランク・フレアスキル値です。</p></details>
       <p style="font-size:11px;color:var(--tp-text-3)">KONAMI・DDR Worldとは無関係の非公式ツールです。<a href="https://x.com/harug_game" target="_blank" rel="noopener">@harug_game</a></p>
@@ -1239,6 +1243,11 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   <div class="modal-box" style="width:min(760px,94vw);max-height:86vh;overflow:auto;text-align:left;">
     <h2>フレアスキル表を取り込む</h2>
     <p id="actual-import-summary"></p>
+    <div class="fg">
+      <label for="actual-import-target">目標フレアスキル（任意）</label>
+      <input type="number" id="actual-import-target" min="1" max="94000" step="1" placeholder="未設定">
+      <button type="button" class="btn-sm import-target-suggestion" id="actual-import-target-suggestion" onclick="useImportTargetSuggestion()" hidden></button>
+    </div>
     <div class="fg" id="actual-import-plan-row" hidden>
       <div class="comparison-heading"><label for="actual-import-plan">比較元</label><button class="btn-sm" onclick="openSavedPlans()">整理</button></div>
       <select id="actual-import-plan" onchange="selectImportComparison()"><option value="">比較しない</option></select>
@@ -1276,9 +1285,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-14"></script>
-<script src="preview.js?v=20261215-14"></script>
-<script src="editor.js?v=20261215-14"></script>
+<script src="bookmarklet.js?v=20261215-16"></script>
+<script src="preview.js?v=20261215-16"></script>
+<script src="editor.js?v=20261215-16"></script>
 <script>
 // ============================================================
 // Constants
@@ -1524,7 +1533,7 @@ function renderTable(cat){
     const posCell=bulkChk
       ?`<td class="pos bulk-chk">${bulkSelectedEntries.has(cat+'::'+e.id)?'☑':'☐'}</td>`
       :`<td class="pos${hasNote?' has-note':''}">${i+1}</td>`;
-    html+=`<tr class="${cls}" ${onclick} tabindex="0" role="button" data-entry-id="${esc(e.id)}" aria-label="${esc(e.name)}を編集">
+    html+=`<tr class="${cls}" ${onclick} tabindex="0" role="button" ${bulkMode?`aria-pressed="${bulkSelectedEntries.has(cat+'::'+e.id)}"`:''} data-entry-id="${esc(e.id)}" aria-label="${esc(e.name)}を${bulkMode?'選択':'編集'}">
       ${posCell}
       <td class="sname" title="${esc(e.name)}">${esc(e.name)}</td>
       <td>${diffSpan(e.diff,e.style)}</td>
@@ -1818,7 +1827,8 @@ function render(){
   updateSaveBtnLabel();
   updateEmptyBanner();
   updateActionButtons();
-  if(simMode==='update'){ refreshUpdateSongs(); updateBulkUI(); }
+  if(simMode==='update')refreshUpdateSongs();
+  updateBulkUI();
   renderPendingList(
     simNewEntries.map(e=>({...e,infoStr:`${e.cat} ${getDiffDisplay(e.diff,e.style)} Lv${e.level} ${RANK_NAMES[e.rankIdx]} ${e.fs}`})),
     'new-entries-list','editNewEntry','removeNewEntry'
@@ -1934,10 +1944,17 @@ function addUpdateEntry(){
 // Sim: bulk rank change (一括選択モード)
 // ============================================================
 function toggleBulkMode(){
+  if(!bulkMode&&simMode!=='update')switchMode('update');
   bulkMode=!bulkMode;
   if(!bulkMode) bulkSelectedEntries.clear();
+  else closeMobRpane();
   render();
   syncUpdateNote();
+}
+function changeBulkRank(){
+  if(!bulkMode||saveInFlight)return;
+  document.getElementById('u-rank').value=document.getElementById('bulk-rank').value;
+  addUpdateEntry();
 }
 function toggleBulkSelect(cat,id){
   const key=cat+'::'+id;
@@ -1946,9 +1963,13 @@ function toggleBulkSelect(cat,id){
   render();
 }
 function updateBulkUI(){
+  document.body.classList.toggle('is-bulk',bulkMode);
+  document.getElementById('main').classList.toggle('bulk-selection-mode',bulkMode);
+  document.getElementById('bulk-toolbar').hidden=!bulkMode;
   const btn=document.getElementById('btn-bulk-toggle');
   if(btn){
     btn.classList.toggle('on',bulkMode);
+    btn.setAttribute('aria-pressed',String(bulkMode));
     btn.textContent=bulkMode?'✕ 一括編集を終了':'☑ 一括編集';
   }
   const sel=document.getElementById('u-song');
@@ -1960,6 +1981,11 @@ function updateBulkUI(){
     const ranks=new Set([...bulkSelectedEntries.values()].map(({cat,id})=>data[cat].find(e=>e.id===id)?.rankIdx).filter(value=>value!==undefined));
     rank.value=ranks.size===1?String([...ranks][0]):'';
     rank.disabled=bulkSelectedEntries.size===0;
+    const floatingRank=document.getElementById('bulk-rank');
+    floatingRank.value=rank.value;floatingRank.disabled=rank.disabled||saveInFlight;
+    document.getElementById('bulk-count').textContent=bulkSelectedEntries.size+'曲';
+    const {before,after}=comparisonContext(),base=grandTotal(before),total=grandTotal(after);
+    document.getElementById('bulk-total').textContent=`TOTAL ${base.toLocaleString()} → ${total.toLocaleString()}（${dStr(total-base)}）`;
     document.getElementById('note-section').style.display='none';
     currentNoteId=null;
   } else {
@@ -2301,6 +2327,7 @@ function adjustBottomUI(){
   const base=24+extra;
   const controls=document.getElementById('mobile-actions');
   if(controls)controls.style.bottom=base+'px';
+  document.getElementById('bulk-toolbar').style.bottom=base+'px';
   const footer=document.getElementById('mob-footer');
   if(footer) footer.style.height=(100+extra)+'px';
 
@@ -2330,6 +2357,7 @@ function switchMode(m, fromEdit=false){
   if(m!=='update' && bulkMode){
     bulkMode=false; bulkSelectedEntries.clear();
     CATS.forEach(renderTable);
+    updateBulkUI();
   }
   simMode=m;
   document.getElementById('modeBtn-new').classList.toggle('on',m==='new');
@@ -2571,6 +2599,11 @@ async function renderSkillImage(scale=3){
     const CENTER_W=950;
     const centerOrig=document.getElementById('center');
     const centerClone=centerOrig.cloneNode(true);
+    centerClone.querySelectorAll('tbody').forEach(body=>body.querySelectorAll('tr').forEach((row,index)=>{
+      row.classList.remove('bulk-selected');
+      const checkbox=row.querySelector('td.bulk-chk');
+      if(checkbox){checkbox.textContent=index+1;checkbox.classList.remove('bulk-chk');}
+    }));
     centerClone.querySelectorAll('.cat-head').forEach(el=>el.style.position='static');
     centerClone.querySelectorAll('th').forEach(el=>el.style.position='static');
     centerClone.querySelectorAll('tr.sim-out').forEach(el=>el.style.display='none');
@@ -2746,6 +2779,26 @@ function closeActualImportModal(){
   if(importInFlight)return;
   pendingActualImport=null;closeDialog('actual-import-modal');
 }
+function suggestedImportTarget(total){
+  if(total<90000)return getNextRank(total)?.min??null;
+  const next=(Math.floor(total/1000)+1)*1000;
+  return next<=94000?next:null;
+}
+function useImportTargetSuggestion(){
+  if(importInFlight)return;
+  const suggestion=document.getElementById('actual-import-target-suggestion');
+  if(!suggestion.hidden)document.getElementById('actual-import-target').value=suggestion.dataset.value;
+}
+function readImportTarget(){
+  const input=document.getElementById('actual-import-target');
+  if(input.value===''&&!input.validity.badInput)return null;
+  const value=Number(input.value);
+  if(!Number.isInteger(value)||value<1||value>94000||input.validity.badInput){
+    document.getElementById('actual-import-status').textContent='目標は1〜94,000の整数で入力してください。';
+    input.focus();return undefined;
+  }
+  return value;
+}
 async function receiveActualImport(data,source,origin,suggestedParentUuid){
   if(importInFlight)return;
   let validated;
@@ -2755,6 +2808,12 @@ async function receiveActualImport(data,source,origin,suggestedParentUuid){
   pendingImportSource=source;pendingImportOrigin=origin;
   document.getElementById('actual-import-title').value=recordTitle(validated);
   document.getElementById('actual-import-parent').value='';
+  document.getElementById('actual-import-target').value='';
+  const targetSuggestion=suggestedImportTarget(grandTotal(validated));
+  const suggestion=document.getElementById('actual-import-target-suggestion');
+  suggestion.hidden=targetSuggestion===null;
+  suggestion.dataset.value=targetSuggestion??'';
+  suggestion.textContent=targetSuggestion===null?'':`候補：${targetSuggestion.toLocaleString()}（${fmtRank(getRank(targetSuggestion))}）`;
   document.getElementById('actual-import-options').open=false;
   const count=CATS.reduce((n,c)=>n+validated[c].length,0);
   document.getElementById('actual-import-summary').textContent=(detectStyleFromData(validated)||'SP')+' · '+count+'譜面 · '+grandTotal(validated).toLocaleString()+' FS';
@@ -2814,6 +2873,7 @@ function renderActualMappingRows(parent){
 }
 async function prepareActualImport(){
   if(!pendingActualImport||importInFlight||document.getElementById('actual-import-next').disabled)return;
+  if(readImportTarget()===undefined)return;
   const importData=pendingActualImport;
   const raw=document.getElementById('actual-import-parent').value;
   const parentUuid=parseSharedUuid(raw);
@@ -2835,6 +2895,8 @@ async function prepareActualImport(){
 }
 async function finalizeActualImport(){
   if(!pendingActualImport||!supabaseClient||importInFlight)return;
+  const importTarget=readImportTarget();
+  if(importTarget===undefined)return;
   // Revalidate if the parent URL changed after mapping was prepared.
   const wantedParent=parseSharedUuid(document.getElementById('actual-import-parent').value);
   if(wantedParent===null||wantedParent!==(pendingActualParent?.uuid||'')){await prepareActualImport();return;}
@@ -2846,12 +2908,13 @@ async function finalizeActualImport(){
   }
   const saveData=JSON.parse(JSON.stringify(pendingActualImport));
   saveData._recordType='actual';
+  saveData._targetSkill=importTarget;
   saveData._title=(document.getElementById('actual-import-title').value.trim()||recordTitle(pendingActualImport)).slice(0,30);
   if(pendingActualParent)saveData._parentUuid=pendingActualParent.uuid;
   if(Object.keys(mappings).length)saveData._parentMappings=mappings;
   const btn=document.getElementById('actual-import-next');
   importInFlight=true;btn.disabled=true;
-  const inputs=['actual-import-plan','actual-import-title','actual-import-parent'].map(id=>document.getElementById(id));
+  const inputs=['actual-import-plan','actual-import-title','actual-import-parent','actual-import-target','actual-import-target-suggestion'].map(id=>document.getElementById(id));
   inputs.forEach(input=>input.disabled=true);
   document.getElementById('actual-import-status').textContent='取り込み中…';
   try{
@@ -2884,21 +2947,28 @@ function initSupabase(){
 
 function updateSaveBtnLabel(){
   const saved=!simDirty&&!!currentUUID;
-  document.getElementById('btn-save').textContent=saveInFlight?'保存中…':saved?'保存済み':'保存';
-  document.getElementById('mob-save').textContent=saveInFlight?'保存中':saved?'保存済':'保存';
+  document.getElementById('btn-save').textContent=saveInFlight?'保存中…':saved?'共有':'保存';
+  document.getElementById('mob-save').textContent=saveInFlight?'保存中':saved?'共有':'保存';
+  ['btn-save','mob-save'].forEach(id=>document.getElementById(id).setAttribute('aria-label',saved?'計画を共有':'計画を保存'));
 }
 function updateActionButtons(){
   const d=buildSimData();
   const isEmpty=CATS.every(c=>d[c].length===0);
   document.getElementById('mob-save').hidden=isEmpty;
+  document.getElementById('bulk-toolbar').inert=saveInFlight;
   ['btn-save','mob-save'].forEach(id=>{
     const el=document.getElementById(id);
     if(el){
       const saved=!simDirty&&!!currentUUID&&!saveInFlight;
-      el.disabled=isEmpty||saveInFlight||!supabaseClient||saved;
+      el.disabled=isEmpty||saveInFlight||(!saved&&!supabaseClient);
       el.dataset.saved=String(saved);el.style.opacity=el.disabled&&!saved?'0.5':'1';
     }
   });
+}
+async function saveOrShare(){
+  if(saveInFlight)return;
+  if(!simDirty&&currentUUID)return showModal(currentUUID);
+  return saveToSupabase();
 }
 async function loadFromSupabase(uuid){
   if(!supabaseClient){setStatus('保存機能を読み込めません',true);return;}
@@ -3024,7 +3094,7 @@ function importJSONFile(input){
   [document.getElementById('n-level'),document.getElementById('c-level')].forEach(lv=>{
     for(let v=19;v>=1;v--){const o=document.createElement('option');o.value=v;o.textContent=v;if(v===17)o.selected=true;lv.appendChild(o);}
   });
-  [document.getElementById('n-rank'),document.getElementById('u-rank'),document.getElementById('c-rank')].forEach(sel=>{
+  [document.getElementById('n-rank'),document.getElementById('u-rank'),document.getElementById('c-rank'),document.getElementById('bulk-rank')].forEach(sel=>{
     [...RANK_NAMES].slice(1).reverse().forEach((n,i)=>{
       const o=document.createElement('option');o.value=10-i;o.textContent=n;sel.appendChild(o);
     });
