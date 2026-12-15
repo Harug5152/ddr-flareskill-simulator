@@ -42,10 +42,10 @@ button:disabled { cursor:default; opacity:.5; }
 .saved-plan-kind { color:var(--tp-text-3); font-size:11px; }
 .saved-plan-delete { flex-shrink:0; }
 #removed-plan-feedback { margin:0 0 12px; font-size:12px; color:var(--tp-text-2); }
-.more-menu { position:relative; margin-left:auto; }
+.more-menu { position:relative; }
 .more-menu summary { cursor:pointer; list-style:none; color:var(--tp-text-2); padding:6px 12px; border:1px solid var(--tp-border-1); border-radius:7px; white-space:nowrap; }
 .more-menu[open] .more-items { position:absolute; top:100%; right:0; z-index:35; width:max-content; display:grid; gap:4px; padding:8px; background:var(--tp-bg-1); border:1px solid var(--tp-border-1); border-radius:8px; box-shadow:0 10px 30px #0006; }
-.more-items button { text-align:right; white-space:nowrap; width:100%; }
+.more-items button { text-align:left; white-space:nowrap; width:100%; }
 #import-bar { overflow:visible; }
 .cat-head { padding:10px; }
 table.st td { padding-top:6px; padding-bottom:6px; }

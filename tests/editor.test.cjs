@@ -519,3 +519,28 @@ test('organizing saved plans during import clears a removed comparison and Escap
   assert.equal(a.el('actual-import-modal').classList.contains('on'),true);
   await a.w.prepareActualImport();assert.equal(a.run('parentChain.length'),0);
 });
+
+test('canceling deletion preserves saved lists, comparison choice and stored data',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();a.w.closeModal();
+  const plan=a.state().uuid,title=a.state().title;await a.w.trySample();a.w.openSavedPlans();
+  const before=JSON.stringify(a.w.localStorage),html=a.el('saved-plan-list').innerHTML;
+  let prompt='';a.w.confirm=text=>{prompt=text;return false;};
+  const row=[...a.el('saved-plan-list').querySelectorAll('.saved-plan-row')].find(row=>row.dataset.planId===plan);
+  row.querySelector('button').click();
+  assert.match(prompt,new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
+  assert.equal(JSON.stringify(a.w.localStorage),before);
+  assert.equal(a.el('saved-plan-list').innerHTML,html);
+  assert.equal(a.el('actual-import-plan').value,plan);
+  assert.equal(a.el('actual-import-parent').value,plan);
+});
+
+test('removing a recent shortcut also asks for confirmation',async t=>{
+  const a=app(t);await sample(a);
+  const original=a.state().uuid;
+  let prompts=0;a.w.confirm=()=>{prompts++;return false;};
+  a.el('recent-list').querySelector('.recent-remove').click();
+  assert.equal(prompts,1);assert.equal(a.w.readRecent().some(item=>item.uuid===original),true);
+  a.w.confirm=()=>{prompts++;return true;};
+  a.el('recent-list').querySelector('.recent-remove').click();
+  assert.equal(prompts,2);assert.equal(a.w.readRecent().some(item=>item.uuid===original),false);
+});

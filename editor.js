@@ -53,6 +53,7 @@ function openSavedPlans() {
 function removeSavedRecord(uuid) {
   const item=savedRecordEntries().find(entry=>entry.uuid===uuid);
   if(!item)return;
+  if(!window.confirm(`「${item.title}」を一覧から削除しますか？`))return;
   const recent=readRecent(),plans=readSavedPlans(),hidden=hiddenRecordIds();
   try{
     localStorage.setItem(storageKey('recent'),JSON.stringify(recent.filter(entry=>entry.uuid!==uuid)));
