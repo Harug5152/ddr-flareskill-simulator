@@ -887,7 +887,7 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   #mob-fab.active { background: var(--tp-bg-2); color: var(--tp-text-1); border-color: var(--tp-accent); }
 }
 </style>
-<link rel="stylesheet" href="refresh.css?v=20261215-4">
+<link rel="stylesheet" href="refresh.css?v=20261215-5">
 </head>
 <body>
 
@@ -1166,13 +1166,16 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
 </div>
 
 <div id="score-legend" class="score-legend" aria-label="色の凡例" hidden></div>
-<div id="mobile-total" role="status" aria-live="polite" aria-label="合計フレアスキル" hidden>
-  <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
-  <div class="mobile-total-values"><span id="mobile-total-before"></span><span class="total-arrow">→</span><strong id="mobile-total-after"></strong></div>
+<div id="mobile-actions">
+  <div id="mobile-total" role="status" aria-live="polite" aria-label="合計フレアスキル" hidden>
+    <div class="mobile-total-label">TOTAL <span id="mobile-total-delta"></span></div>
+    <div class="mobile-total-values"><span id="mobile-total-before"></span><span class="total-arrow">→</span><strong id="mobile-total-after"></strong></div>
+  </div>
+  <button id="mob-save" type="button" onclick="saveToSupabase()" aria-label="計画を保存" hidden disabled>保存</button>
+  <button id="mob-fab" type="button" onclick="toggleMobRpane()" aria-label="編集パネルを開く" aria-controls="right" aria-expanded="false">編集</button>
 </div>
 <div id="mob-footer"></div>
 <div id="mob-overlay" onclick="closeMobRpane()"></div>
-<button id="mob-fab" onclick="toggleMobRpane()" aria-label="編集パネルを開く">編集</button>
 
 <!-- Help Modal -->
 <div id="help-modal">
@@ -1263,9 +1266,9 @@ table.stats-tbl td.sv-dlt.neg { color: var(--tp-negative); }
   </div>
 </div>
 
-<script src="bookmarklet.js?v=20261215-4"></script>
-<script src="preview.js?v=20261215-4"></script>
-<script src="editor.js?v=20261215-4"></script>
+<script src="bookmarklet.js?v=20261215-5"></script>
+<script src="preview.js?v=20261215-5"></script>
+<script src="editor.js?v=20261215-5"></script>
 <script>
 // ============================================================
 // Constants
@@ -2265,12 +2268,14 @@ function openMobRpane() {
   document.getElementById('right').classList.add('mob-open');
   document.getElementById('mob-overlay').classList.add('on');
   document.getElementById('mob-fab').classList.add('active');
+  document.getElementById('mob-fab').setAttribute('aria-expanded','true');
   document.body.style.overflow = 'hidden';
 }
 function closeMobRpane() {
   document.getElementById('right').classList.remove('mob-open');
   document.getElementById('mob-overlay').classList.remove('on');
   document.getElementById('mob-fab').classList.remove('active');
+  document.getElementById('mob-fab').setAttribute('aria-expanded','false');
   document.body.style.overflow = '';
 }
 // Adjust FAB/footer bottom for browser UI (Chrome tab bar, etc.)
@@ -2280,12 +2285,11 @@ function adjustBottomUI(){
   const wh=window.innerHeight;
   const extra=Math.max(0,wh-vvh); // height consumed by browser bottom UI
   const base=24+extra;
-  const fab=document.getElementById('mob-fab');
-  if(fab) fab.style.bottom=base+'px';
+  const controls=document.getElementById('mobile-actions');
+  if(controls)controls.style.bottom=base+'px';
   const footer=document.getElementById('mob-footer');
   if(footer) footer.style.height=(100+extra)+'px';
-  const floating=document.getElementById('mobile-total');
-  if(floating)floating.style.bottom=base+'px';
+
 }
 if(window.visualViewport) window.visualViewport.addEventListener('resize',adjustBottomUI);
 window.addEventListener('resize',adjustBottomUI);
@@ -2813,11 +2817,13 @@ function updateSaveBtnLabel(){
   const btn=document.getElementById('btn-save');
   if(!btn)return;
   btn.textContent='計画を保存';
+  document.getElementById('mob-save').textContent='保存';
 }
 function updateActionButtons(){
   const d=buildSimData();
   const isEmpty=CATS.every(c=>d[c].length===0);
-  ['btn-save'].forEach(id=>{
+  document.getElementById('mob-save').hidden=isEmpty;
+  ['btn-save','mob-save'].forEach(id=>{
     const el=document.getElementById(id);
     if(el){ el.disabled=isEmpty||saveInFlight||!supabaseClient; el.style.opacity=el.disabled?'0.5':''; }
   });
@@ -2851,7 +2857,8 @@ async function saveToSupabase(useParent){
   if(useParent===undefined){openSaveParentModal();return;}
   if(!supabaseClient){setStatus('保存機能を読み込めません',true);return;}
   const btn=document.getElementById('btn-save'),main=document.getElementById('main');
-  saveInFlight=true;btn.textContent='保存中…';btn.disabled=true;main.inert=true;
+  saveInFlight=true;btn.textContent='保存中…';main.inert=true;
+  document.getElementById('mob-save').textContent='保存中';updateActionButtons();
   try{
     const saveData=buildSimData(true);
     saveData._comparisonBase=JSON.parse(JSON.stringify(skillData));

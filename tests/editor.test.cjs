@@ -211,7 +211,7 @@ test('mobile TOTAL remains available with the editor open and moves above the ke
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
   assert.equal(a.el('mobile-total-delta').textContent,'+75');
   a.w.innerHeight=800;Object.defineProperty(a.w,'visualViewport',{value:{height:550},configurable:true});
-  a.w.adjustBottomUI();assert.equal(a.el('mobile-total').style.bottom,'274px');
+  a.w.adjustBottomUI();assert.equal(a.el('mobile-actions').style.bottom,'274px');
 });
 
 test('comparison survives backup restore and resetting subsequent edits',async t=>{
@@ -278,4 +278,29 @@ test('saving imported scores without edits does not add an identical history ver
   assert.doesNotMatch(a.el('parent-tree').textContent,/修正後/);
   a.el('save-modal-title').value='もう一度保存';await a.w.saveToSupabase(true);
   assert.equal(a.el('parent-count').textContent,'1');
+});
+
+test('floating save is next to edit and opens the existing save dialog while editing',async t=>{
+  const a=app(t);a.w.innerWidth=375;
+  assert.equal(a.el('mob-save').hidden,true);await sample(a);
+  a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);a.w.render();
+  assert.equal(a.el('mob-save').hidden,false);assert.equal(a.el('mob-save').disabled,false);
+  assert.equal(a.el('mob-save').nextElementSibling,a.el('mob-fab'));
+  assert.equal(a.el('mob-save').parentElement,a.el('mobile-total').parentElement);
+  a.el('mob-save').click();
+  assert.ok(a.el('save-parent-modal').classList.contains('on'));
+  assert.ok(a.el('right').classList.contains('mob-open'));
+  assert.equal(a.el('mob-fab').getAttribute('aria-expanded'),'true');
+  a.w.closeSaveParentModal();
+});
+
+test('floating save is disabled during a request and enabled again after saving',async t=>{
+  const a=app(t);await sample(a);add(a);
+  a.el('save-modal-title').value='保存';
+  const pending=a.w.saveToSupabase(true);
+  assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('btn-save').disabled,true);
+  assert.equal(a.el('mob-save').textContent,'保存中');
+  await pending;
+  assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'保存');
 });
