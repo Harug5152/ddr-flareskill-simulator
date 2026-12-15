@@ -19,7 +19,7 @@ function app(t,storage={}){
   const w=dom.window;
   return {w,el:id=>w.document.getElementById(id),run:code=>w.eval(code),state:()=>JSON.parse(w.JSON.stringify(w.backupData()))};
 }
-async function sample(a){a.w.trySample();await a.w.prepareActualImport();}
+async function sample(a){await a.w.trySample();await a.w.prepareActualImport();}
 function add(a,name='新しい曲'){
   a.el('n-name').value=name;a.el('n-cat').value='CLASSIC';a.w.addOrUpdateNewEntry();
 }
@@ -76,18 +76,18 @@ test('metadata edits warn about unsaved changes; opening notes alone stays clean
 
 test('save and reload allocate unique IDs, rebase changes and preserve history',async t=>{
   const a=app(t);await sample(a);const original=a.state().uuid;add(a);
-  a.el('save-modal-title').value='計画1';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   const first=a.state().uuid;assert.notEqual(first,original);assert.equal(a.state().simNewEntries.length,0);
   assert.equal(a.run('parentChain[0].uuid'),original);
   await a.w.loadFromSupabase(first);add(a,'別の曲');
   const ids=a.run('buildSimData().CLASSIC.map(e=>e.id)');assert.equal(new Set(ids).size,ids.length);
-  a.el('save-modal-title').value='計画2';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   assert.equal(a.run('parentChain[0].uuid'),first);
   assert.equal(a.run('skillData.CLASSIC.filter(e=>e._sim==="new").length'),1);
 });
 
 test('double submit inserts once and storage errors leave the editor usable',async t=>{
-  const a=app(t);add(a);a.el('save-modal-title').value='計画';
+  const a=app(t);add(a);
   await Promise.all([a.w.saveToSupabase(false),a.w.saveToSupabase(false)]);
   assert.equal(Object.keys(JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'))).length,1);
   a.run("supabaseClient={from(){return {insert(){return this},select(){return this},async single(){throw new Error('network failed')}}}}");
@@ -143,7 +143,7 @@ test('expired record extension failures are shown without claiming success',asyn
 test('reset restores the saved comment, target and candidates together',async t=>{
   const a=app(t);await sample(a);
   a.w.onCommentInput({value:'保存するメモ'});a.w.setTarget(90000);
-  a.el('save-modal-title').value='計画';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   a.w.onCommentInput({value:'編集中のメモ'});a.w.setTarget(93000);add(a);
   a.w.switchMode('candidate');a.w.addCandidateEntry();a.w.resetSim();
   assert.equal(a.state().comment,'保存するメモ');assert.equal(a.state().targetSkill,90000);
@@ -157,7 +157,7 @@ test('saved plans retain totals, distributions and row colors after reload witho
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);add(a,'追加する曲');a.w.render();
   const after=a.run('grandTotal(buildSimData())'),stats=a.w.buildStatsHtml();
   const newId=a.state().simNewEntries[0].id;
-  a.el('save-modal-title').value='比較を残す';await a.w.saveToSupabase(false);
+  await a.w.saveToSupabase(false);
   const savedId=a.state().uuid;
   const records=JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'));
   delete records[original];a.w.localStorage.setItem('ddr-preview-records-v1',JSON.stringify(records));
@@ -178,12 +178,12 @@ test('saved plans retain totals, distributions and row colors after reload witho
 test('a second edit and save compare to the immediately preceding saved values',async t=>{
   const a=app(t);await sample(a);
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);
-  a.el('save-modal-title').value='計画1';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   const firstTotal=a.run('grandTotal(skillData)');
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
   assert.equal(a.run('grandTotal(comparisonContext().before)'),firstTotal);
   assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),38);
-  a.el('save-modal-title').value='計画2';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   await a.w.loadFromSupabase(a.state().uuid);
   assert.equal(a.run('grandTotal(comparisonContext().before)'),firstTotal);
   assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),38);
@@ -193,7 +193,7 @@ test('a second edit and save compare to the immediately preceding saved values',
 test('legacy saved plans use their parent history when no comparison snapshot exists',async t=>{
   const a=app(t);await sample(a);const before=a.run('grandTotal(skillData)');
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);
-  a.el('save-modal-title').value='旧形式';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   const uuid=a.state().uuid,records=JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'));
   delete records[uuid].data._comparisonBase;
   a.w.localStorage.setItem('ddr-preview-records-v1',JSON.stringify(records));
@@ -217,7 +217,7 @@ test('mobile TOTAL remains available with the editor open and moves above the ke
 test('comparison survives backup restore and resetting subsequent edits',async t=>{
   const a=app(t);await sample(a);
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);
-  a.el('save-modal-title').value='保存';await a.w.saveToSupabase(false);
+  await a.w.saveToSupabase(false);
   const backup=a.state();a.w.restoreBackup(backup);a.w.checkpointEditor();
   assert.equal(a.run('grandTotal(comparisonContext().after)-grandTotal(comparisonContext().before)'),37);
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
@@ -260,7 +260,7 @@ test('edited and saved plans show both the original and the currently viewed rev
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);a.w.render();
   assert.equal(a.el('parent-count').textContent,'2');
   assert.match(a.el('parent-tree').textContent,/原本.*修正後.*未保存/);
-  a.el('save-modal-title').value='修正';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   const current=a.state().uuid;await a.w.loadFromSupabase(current);
   assert.equal(a.el('parent-count').textContent,'2');
   const rows=a.el('parent-tree').querySelectorAll('.parent-tree-item');
@@ -271,36 +271,142 @@ test('edited and saved plans show both the original and the currently viewed rev
 
 test('saving imported scores without edits does not add an identical history version',async t=>{
   const a=app(t);await sample(a);
-  a.el('save-modal-title').value='名前だけ変更';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   await a.w.loadFromSupabase(a.state().uuid);
   assert.equal(a.el('parent-count').textContent,'1');
   assert.match(a.el('parent-tree').textContent,/原本.*表示中/);
   assert.doesNotMatch(a.el('parent-tree').textContent,/修正後/);
-  a.el('save-modal-title').value='もう一度保存';await a.w.saveToSupabase(true);
+  await a.w.saveToSupabase(true);
   assert.equal(a.el('parent-count').textContent,'1');
 });
 
-test('floating save is next to edit and opens the existing save dialog while editing',async t=>{
+test('floating save saves immediately with an automatic name and history while editing',async t=>{
   const a=app(t);a.w.innerWidth=375;
   assert.equal(a.el('mob-save').hidden,true);await sample(a);
+  const original=a.state().uuid;
   a.w.selectRowForUpdate('CLASSIC',"I'm so Happy::EXPERT");
   a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);a.w.render();
   assert.equal(a.el('mob-save').hidden,false);assert.equal(a.el('mob-save').disabled,false);
   assert.equal(a.el('mob-save').nextElementSibling,a.el('mob-fab'));
   assert.equal(a.el('mob-save').parentElement,a.el('mobile-total').parentElement);
   a.el('mob-save').click();
-  assert.ok(a.el('save-parent-modal').classList.contains('on'));
+  await new Promise(resolve=>a.w.setTimeout(resolve,0));
+  assert.notEqual(a.state().uuid,original);
+  assert.equal(a.run('parentChain[0].uuid'),original);
+  assert.equal(a.state().title,a.w.defaultSimTitle()+' '+a.run('grandTotal(skillData)').toLocaleString('ja-JP')+' SP');
+  assert.equal(a.w.document.querySelector('[role="dialog"].on'),null);
+  assert.equal(a.el('saved-actions').hidden,false);
   assert.ok(a.el('right').classList.contains('mob-open'));
   assert.equal(a.el('mob-fab').getAttribute('aria-expanded'),'true');
-  a.w.closeSaveParentModal();
 });
 
 test('floating save is disabled during a request and enabled again after saving',async t=>{
   const a=app(t);await sample(a);add(a);
-  a.el('save-modal-title').value='保存';
+
   const pending=a.w.saveToSupabase(true);
   assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('btn-save').disabled,true);
   assert.equal(a.el('mob-save').textContent,'保存中');
   await pending;
-  assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'保存');
+  assert.equal(a.el('mob-save').disabled,true);assert.equal(a.el('mob-save').textContent,'保存済');
+  add(a);assert.equal(a.el('mob-save').disabled,false);assert.equal(a.el('mob-save').textContent,'保存');
+});
+
+test('new imports select a saved plan and compare actual progress in one import step',async t=>{
+  const a=app(t);await sample(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",10);await a.w.saveToSupabase();
+  const plan=a.state().uuid;
+  await a.w.trySample();
+  assert.equal(a.el('actual-import-plan').value,plan);
+  assert.equal(a.el('actual-import-parent').value,plan);
+  assert.equal(a.el('actual-import-options').open,false);
+  const incoming=a.run('pendingActualImport');
+  const song=incoming.CLASSIC.find(e=>e.id==="I'm so Happy::EXPERT");song.rankIdx=9;song.fs=954;
+  await a.w.prepareActualImport();
+  assert.equal(a.state().recordType,'actual');
+  assert.equal(a.run('parentChain[0].uuid'),plan);
+  assert.equal(a.el('actual-import-modal').classList.contains('on'),false);
+  assert.match(a.el('parent-achievement').textContent,/◐ 1/);
+  assert.equal(a.el('mobile-total-delta').textContent,'+37');
+});
+
+test('comparison candidates exclude other styles and allow opting out',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();
+  const plan=a.state().uuid;
+  const incoming=a.state().skillData;
+  for(const entries of Object.values(incoming))for(const e of entries)e.style='DP';
+  await a.w.receiveActualImport(incoming,null,'','');
+  assert.equal(a.el('actual-import-plan').value,'');
+  assert.equal([...a.el('actual-import-plan').options].some(option=>option.value===plan),false);
+  await a.w.trySample();assert.equal(a.el('actual-import-plan').value,plan);
+  a.el('actual-import-plan').value='';a.w.selectImportComparison();
+  await a.w.prepareActualImport();
+  assert.equal(a.run('parentChain.length'),0);
+});
+
+test('old browser history without record metadata still offers the saved plan',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();
+  const plan=a.state().uuid;
+  a.w.localStorage.setItem('ddr-preview-recent',JSON.stringify([{uuid:plan,title:'以前の計画'}]));
+  await a.w.trySample();
+  assert.equal(a.el('actual-import-plan').value,plan);
+  const cached=JSON.parse(a.w.localStorage.getItem('ddr-preview-recent'));
+  assert.equal(cached[0].recordType,'simulation');assert.equal(cached[0].style,'SP');
+});
+
+test('abbreviated new songs can still be mapped to actual songs when importing against a saved plan',async t=>{
+  const a=app(t);await sample(a);add(a,'省略名');await a.w.saveToSupabase();
+  const plan=a.state().uuid,plannedId=a.state().skillData.CLASSIC.find(e=>e.name==='省略名').id;
+  await a.w.trySample();
+  const incoming=a.run('pendingActualImport');
+  incoming.CLASSIC[0]={id:'正式曲名::CHALLENGE',name:'正式曲名',diff:'CHALLENGE',style:'SP',level:17,rankIdx:10,fs:1016,date:'0000-00-00'};
+  await a.w.prepareActualImport();
+  assert.equal(a.el('actual-import-modal').classList.contains('on'),true);
+  assert.equal(a.el('actual-import-next').textContent,'比較して取り込む');
+  const mapping=a.w.document.querySelector('.actual-mapping-select');
+  mapping.value=plannedId;await a.w.finalizeActualImport();
+  assert.equal(a.run('parentChain[0].uuid'),plan);
+  assert.equal(a.state().parentMappings[plannedId],'正式曲名::CHALLENGE');
+  assert.match(a.el('parent-achievement').textContent,/✓ 1/);
+});
+
+test('saving without changes reuses the saved record instead of inserting again',async t=>{
+  const a=app(t);await sample(a);
+  const uuid=a.state().uuid;
+  await a.w.saveToSupabase();
+  assert.equal(a.state().uuid,uuid);
+  assert.equal(Object.keys(JSON.parse(a.w.localStorage.getItem('ddr-preview-records-v1'))).length,1);
+});
+
+test('progress after several plan revisions remains relative to the imported actual scores',async t=>{
+  const a=app(t);await sample(a);
+  a.w.applyRankChange('CLASSIC',"I'm so Happy::EXPERT",9);await a.w.saveToSupabase();
+  a.w.applyRankChange('WHITE','サンプル WHITE::CHALLENGE',10);await a.w.saveToSupabase();
+  const plan=a.state().uuid;
+  await a.w.trySample();assert.equal(a.el('actual-import-plan').value,plan);
+  const song=a.run('pendingActualImport.CLASSIC').find(e=>e.id==="I'm so Happy::EXPERT");
+  song.rankIdx=9;song.fs=954;
+  await a.w.prepareActualImport();
+  assert.equal(a.el('mobile-total-delta').textContent,'+37');
+  assert.match(a.el('parent-achievement').textContent,/✓ 1.*△ 1/);
+  const row=[...a.w.document.querySelectorAll('#tbl-classic tbody tr')].find(r=>r.dataset.entryId==="I'm so Happy::EXPERT");
+  assert.ok(row.classList.contains('plan-achieved'));
+});
+
+test('automatic names use the score total and DP style; saved links can be copied without a dialog',async t=>{
+  const a=app(t);a.w.setSessionStyle('DP');add(a);await a.w.saveToSupabase();
+  assert.equal(a.state().title,a.w.defaultSimTitle()+' 1,016 DP');
+  let copied='';
+  Object.defineProperty(a.w.navigator,'clipboard',{value:{async writeText(value){copied=value;}},configurable:true});
+  const button=a.el('saved-actions').querySelector('button');a.w.copySavedURL(button);
+  await Promise.resolve();assert.equal(copied,'https://preview.example/?id='+a.state().uuid);
+  assert.equal(button.textContent,'コピー済');
+  assert.equal(a.w.document.querySelector('[role="dialog"].on'),null);
+});
+
+test('saved plans remain comparison candidates after they fall out of recent history',async t=>{
+  const a=app(t);await sample(a);add(a);await a.w.saveToSupabase();
+  const plan=a.state().uuid;
+  a.w.localStorage.setItem('ddr-preview-recent','[]');
+  await a.w.trySample();
+  assert.equal(a.el('actual-import-plan').value,plan);
 });

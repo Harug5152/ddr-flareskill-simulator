@@ -18,6 +18,9 @@ button:disabled { cursor:default; opacity:.5; }
 #workflow-bar { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 20px; border-bottom:1px solid var(--tp-border-1); background:var(--tp-bg-1); align-items:center; }
 #record-state { border:1px solid var(--tp-border-1); border-radius:20px; padding:2px 10px; font-size:11px; color:var(--tp-accent); }
 #workflow-bar[hidden] { display:none; }
+#saved-actions { display:inline-flex; gap:6px; }
+#saved-actions[hidden] { display:none; }
+#saved-actions .btn-sm { min-height:28px; padding:3px 9px; font-size:11px; }
 #preview-banner { padding:7px 20px; background:#30271b; color:#ecd29c; font-size:12px; }
 #preview-banner button { margin-left:12px; background:transparent; color:inherit; border:1px solid #9b814f; padding:3px 10px; cursor:pointer; }
 #empty-banner { text-align:left; padding:28px max(20px,calc((100% - 720px)/2)); }
@@ -89,7 +92,7 @@ table.st tr:focus-visible { outline-offset:-2px; }
   #mobile-actions #mob-fab, #mob-save { position:static; flex:0 0 52px; width:52px; min-width:52px; height:48px; padding:0; border-radius:10px; font-size:13px; font-weight:700; box-shadow:0 6px 24px #0008; cursor:pointer; }
   #mob-save { background:var(--tp-accent); color:#161123; border:1px solid var(--tp-accent); }
   #mob-save[hidden] { display:none; }
-  #mobile-total:not([hidden]) { display:block; flex:1 1 auto; min-width:0; max-width:220px; padding:6px 10px; border:1px solid var(--tp-border-1); border-radius:10px; background:#161b22; box-shadow:0 6px 24px #0008; pointer-events:none; }
+  #mobile-total:not([hidden]) { display:block; flex:0 1 176px; min-width:0; max-width:176px; padding:6px 8px; border:1px solid var(--tp-border-1); border-radius:10px; background:#161b22; box-shadow:0 6px 24px #0008; pointer-events:none; }
   .mobile-total-label { display:flex; justify-content:space-between; font-size:10px; color:var(--tp-text-2); letter-spacing:.5px; }
   #mobile-total-delta { font-size:12px; font-weight:600; }
   #mobile-total-delta.pos { color:var(--tp-positive); }

@@ -5,39 +5,116 @@ function newEntryId(prefix) {
   return `${prefix}_${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)}_${simCounter++}`;
 }
 function isPreview() { return typeof PREVIEW_MODE !== 'undefined' && PREVIEW_MODE === true; }
+function recordTitle(data) {
+  return `${defaultSimTitle()} ${grandTotal(data).toLocaleString('ja-JP')} ${detectStyleFromData(data)||sessionStyle||'SP'}`;
+}
 function markDirty() { simDirty = true; updateWorkflow(); }
 function storageKey(name) { return `ddr-${isPreview()?'preview-':''}${name}`; }
 function readRecent() {
   try {
     const items = JSON.parse(localStorage.getItem(storageKey('recent')) || '[]');
-    return Array.isArray(items) ? items.filter(x=>x && parseSharedUuid(x.uuid) && typeof x.title==='string').slice(0,6) : [];
+    return Array.isArray(items) ? items.filter(x=>x && parseSharedUuid(x.uuid) && typeof x.title==='string').slice(0,20) : [];
   } catch (_) { return []; }
+}
+function readSavedPlans() {
+  try{
+    const items=JSON.parse(localStorage.getItem(storageKey('plans'))||'[]');
+    return Array.isArray(items)?items.filter(x=>x&&parseSharedUuid(x.uuid)&&typeof x.title==='string'&&x.recordType==='simulation'):[];
+  }catch(_){return [];}
 }
 function rememberRecord(uuid) {
   if (!parseSharedUuid(uuid)) return;
   try {
-    const items = [{uuid,title:simTitle || (currentRecordType==='actual'?'実績':'計画')+' '+uuid.slice(0,8)},...readRecent().filter(x=>x.uuid!==uuid)].slice(0,6);
+    const items = [{uuid,title:simTitle||recordTitle(skillData),recordType:currentRecordType,style:sessionStyle},...readRecent().filter(x=>x.uuid!==uuid)].slice(0,20);
     localStorage.setItem(storageKey('recent'),JSON.stringify(items));
+    if(currentRecordType==='simulation')localStorage.setItem(storageKey('plans'),JSON.stringify([items[0],...readSavedPlans().filter(x=>x.uuid!==uuid)]));
     renderRecent();
   } catch (_) { /* Browser storage is optional outside preview mode. */ }
 }
 function renderRecent() {
   const el=document.getElementById('recent-list');
-  if(el) el.innerHTML=readRecent().map(x=>`<a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a>`).join('');
+  if(el) el.innerHTML=readRecent().slice(0,6).map(x=>`<a href="?id=${encodeURIComponent(x.uuid)}">${esc(x.title)}</a>`).join('');
+}
+async function savedComparisons(style,suggestedUuid) {
+  const recent=readRecent();
+  const candidates=[...recent,...readSavedPlans().filter(x=>!recent.some(r=>r.uuid===x.uuid))];
+  if(suggestedUuid&&!candidates.some(x=>x.uuid===suggestedUuid))candidates.push({uuid:suggestedUuid,title:'前回の実績'});
+  const resolved=await Promise.all(candidates.map(async item=>{
+    if(['actual','simulation'].includes(item.recordType)&&['SP','DP'].includes(item.style))return item;
+    if(!supabaseClient)return null;
+    try{
+      const {data,error}=await supabaseClient.from('skill_data').select('data').eq('uuid',item.uuid).single();
+      if(error||!data)return null;
+      const record=validatedStoredRecord(data.data);
+      return {...item,title:record._title||item.title,recordType:recordTypeOf(record),style:detectStyleFromData(record)};
+    }catch(_){return null;}
+  }));
+  const metadata=new Map(resolved.filter(Boolean).map(item=>[item.uuid,item]));
+  try{
+    localStorage.setItem(storageKey('recent'),JSON.stringify(readRecent().map(item=>metadata.get(item.uuid)||item)));
+    const plans=[...metadata.values()].filter(item=>item.recordType==='simulation');
+    localStorage.setItem(storageKey('plans'),JSON.stringify([...plans,...readSavedPlans().filter(item=>!metadata.has(item.uuid))]));
+  }catch(_){}
+  return resolved.filter(item=>item&&item.style===style&&(item.recordType==='simulation'||item.uuid===suggestedUuid));
+}
+function selectImportComparison() {
+  const value=document.getElementById('actual-import-plan').value;
+  if(value==='manual'){
+    document.getElementById('actual-import-options').open=true;
+    document.getElementById('actual-import-parent').focus();
+  }else document.getElementById('actual-import-parent').value=value;
+  resetImportMapping();
+}
+function resetImportMapping() {
+  pendingActualParent=null;
+  document.getElementById('actual-import-mappings').innerHTML='';
+  document.getElementById('actual-import-status').textContent='';
+  const button=document.getElementById('actual-import-next');
+  button.textContent='取り込む';button.onclick=prepareActualImport;
+}
+function onImportParentInput() {
+  document.getElementById('actual-import-plan').value='manual';
+  resetImportMapping();
 }
 function updateWorkflow() {
   const state=document.getElementById('record-state');
   if(!state)return;
   const hasData=CATS.some(c=>skillData[c].length)||simNewEntries.length;
-  state.textContent=simDirty?'未保存':currentRecordType==='actual'?'実績':'計画';
+  state.textContent=simDirty?'未保存':currentRecordType==='actual'?'実績':'保存済み';
   document.getElementById('workflow-bar').hidden=!hasData;
+  document.getElementById('saved-actions').hidden=!currentUUID||simDirty;
+  updateSaveBtnLabel();updateActionButtons();
+}
+function copySavedURL(button) {
+  if(!currentUUID)return;
+  const url=location.origin+location.pathname+'?id='+encodeURIComponent(currentUUID);
+  const done=()=>{button.textContent='コピー済';setTimeout(()=>button.textContent='URLコピー',2000);};
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(done).catch(()=>fallbackCopy(url,done));
+  else fallbackCopy(url,done);
 }
 let savedComparisonBase=null;
+let planActualBaseline=null;
+function actualBaselineForPlan(plan) {
+  if(plan._actualBaseline)return plan._actualBaseline;
+  const start=parentChain.findIndex(p=>p.data===plan||p.uuid===plan._parentUuid);
+  return (start<0?[]:parentChain.slice(start)).find(p=>recordTypeOf(p.data)==='actual')?.data||plan._comparisonBase||null;
+}
+function plannedEntriesFor(plan,cat) {
+  if(recordTypeOf(plan)!=='simulation')return [];
+  const baseline=actualBaselineForPlan(plan),entries=plan[cat]||[];
+  if(!baseline)return entries.filter(e=>e._sim==='new'||e._sim==='mod');
+  const before=new Map((baseline[cat]||[]).map(e=>[entryKey(e),e]));
+  return entries.flatMap(e=>{
+    const original=before.get(entryKey(e));
+    if(!original)return [{...e,_sim:'new'}];
+    return original.rankIdx!==e.rankIdx||original.fs!==e.fs?[{...e,_sim:'mod'}]:[];
+  });
+}
 function comparisonFromHistory() {
   const parent=parentChain[0]?.data;
   if(!parent)return null;
   if(currentRecordType==='simulation'||recordTypeOf(parent)==='actual')return parent;
-  return parent._comparisonBase||parentChain[1]?.data||null;
+  return actualBaselineForPlan(parent);
 }
 function comparisonContext() {
   const baseline=hasSimActive()?skillData:savedComparisonBase||comparisonFromHistory();
@@ -146,7 +223,8 @@ function validatedBackup(input) {
   const mappings=input.parentMappings??{};
   if(!mappings||typeof mappings!=='object'||Array.isArray(mappings)||Object.values(mappings).some(v=>typeof v!=='string'))throw new Error('曲の対応付けが不正です');
   const comparisonBase=input.comparisonBase==null?null:validateSkillData(input.comparisonBase);
-  return {skillData,candidateEntries,comparisonBase,simNewEntries:newEntries,simUpdateEntries:updates.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId,newRankIdx:x.newRankIdx})),simDeleteEntries:deletions.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId})),noteEdits:{...noteEdits},targetSkill:target,comment:typeof input.comment==='string'?input.comment.slice(0,140):'',title:typeof input.title==='string'?input.title.slice(0,30):'',recordType:input.recordType==='actual'?'actual':'simulation',parentMappings:{...mappings},uuid:parseSharedUuid(input.uuid||'')||null,parentUuid:parseSharedUuid(input.parentUuid||'')||null};
+  const actualBaseline=input.actualBaseline==null?null:validateSkillData(input.actualBaseline);
+  return {skillData,candidateEntries,comparisonBase,actualBaseline,simNewEntries:newEntries,simUpdateEntries:updates.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId,newRankIdx:x.newRankIdx})),simDeleteEntries:deletions.map(x=>({id:x.id,cat:x.cat,entryId:x.entryId})),noteEdits:{...noteEdits},targetSkill:target,comment:typeof input.comment==='string'?input.comment.slice(0,140):'',title:typeof input.title==='string'?input.title.slice(0,30):'',recordType:input.recordType==='actual'?'actual':'simulation',parentMappings:{...mappings},uuid:parseSharedUuid(input.uuid||'')||null,parentUuid:parseSharedUuid(input.parentUuid||'')||null};
 }
 function backupData() {
   return {
@@ -155,6 +233,7 @@ function backupData() {
     skillData,candidateEntries,noteEdits,simNewEntries,simUpdateEntries,simDeleteEntries,
     targetSkill,comment:simComment,parentUuid:parentChain[0]?.uuid||null,
     comparisonBase:comparisonSnapshot(savedComparisonBase||comparisonFromHistory()),
+    actualBaseline:comparisonSnapshot(planActualBaseline),
   };
 }
 let cleanEditorSnapshot=null,cleanParentSnapshot=[],cleanSnapshotDirty=false;
@@ -171,8 +250,8 @@ function resetToCheckpoint() {
   render();
 }
 function validatedStoredRecord(input) {
-  const d=validatedBackup({version:2,skillData:input,candidateEntries:input._candidates,targetSkill:input._targetSkill,comment:input._comment,title:input._title,recordType:input._recordType,parentMappings:input._parentMappings,parentUuid:input._parentUuid,comparisonBase:input._comparisonBase});
-  return {...d.skillData,_candidates:d.candidateEntries,_targetSkill:d.targetSkill,_comment:d.comment,_title:d.title,_recordType:d.recordType,_parentMappings:d.parentMappings,_parentUuid:d.parentUuid,_comparisonBase:d.comparisonBase};
+  const d=validatedBackup({version:2,skillData:input,candidateEntries:input._candidates,targetSkill:input._targetSkill,comment:input._comment,title:input._title,recordType:input._recordType,parentMappings:input._parentMappings,parentUuid:input._parentUuid,comparisonBase:input._comparisonBase,actualBaseline:input._actualBaseline});
+  return {...d.skillData,_candidates:d.candidateEntries,_targetSkill:d.targetSkill,_comment:d.comment,_title:d.title,_recordType:d.recordType,_parentMappings:d.parentMappings,_parentUuid:d.parentUuid,_comparisonBase:d.comparisonBase,_actualBaseline:d.actualBaseline};
 }
 function restoreBackup(input) {
   const d=validatedBackup(input); // Validate everything before changing any state.
@@ -180,6 +259,7 @@ function restoreBackup(input) {
   savedComparisonBase=d.comparisonBase;
   simNewEntries=d.simNewEntries;simUpdateEntries=d.simUpdateEntries;simDeleteEntries=d.simDeleteEntries;
   targetSkill=d.targetSkill;simComment=d.comment;simTitle=d.title;currentRecordType=d.recordType;
+  planActualBaseline=currentRecordType==='actual'?skillData:d.actualBaseline;
   parentMappings=d.parentMappings;currentUUID=d.uuid;parentChain=[];
   currentNoteId=null;editingCandId=null;editingNewId=null;bulkMode=false;bulkSelectedEntries.clear();
   sessionStyle=detectStyleFromData(skillData)||detectStyleFromData({CLASSIC:simNewEntries,WHITE:[],GOLD:[]})||'SP';
@@ -213,7 +293,7 @@ function closeDialog(id) {
 function setupEditorUI() {
   renderRecent();updateWorkflow();
   document.getElementById('preview-banner').hidden=!isPreview();
-  for(const id of ['help-modal','ttl-modal','actual-import-modal','save-parent-modal','uuid-modal']){
+  for(const id of ['help-modal','ttl-modal','actual-import-modal','uuid-modal']){
     const modal=document.getElementById(id),title=modal.querySelector('h2');
     modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
     if(title){title.id=id+'-title';modal.setAttribute('aria-labelledby',title.id);}

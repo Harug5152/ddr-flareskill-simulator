@@ -58,5 +58,5 @@ function trySample() {
       data[cat].push({name:`サンプル ${cat} ${String(i+1).padStart(2,'0')}`,diff:'EXPERT',style:'SP',level,rankIdx,fs:FLARE_TABLE[level][rankIdx],date:'0000-00-00'});
     }
   }
-  receiveActualImport(data,null,'','');
+  return receiveActualImport(data,null,'','');
 }
